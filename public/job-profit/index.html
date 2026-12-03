@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Job Profit Check for HVAC and Plumbing Shops</title>
+<meta name="description" content="See which job types actually make money after labor, drive time, truck and overhead. Works with a Jobber one-off jobs export. Runs in your browser; nothing is uploaded.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: a single working page in four numbered steps (data, costs, results, quote check). Costs sit beside results on wide screens so numbers update as you type; everything stacks on phones. */
+:root{
+  color-scheme:light;
+  --bg:#F3F2EE; --paper:#FFFFFF; --ink:#18212B; --muted:#5F6873; --line:#DEDCD5; --soft:#F7F6F2;
+  --navy:#1D3A5F; --navy-soft:#E4EBF3;
+  --accent:#E8A317; --accent-ink:#1B1406; --accent-soft:#FBF0D6;
+  --good:#1E7247; --good-soft:#E2F1E8; --bad:#B3261E; --bad-soft:#FBE8E6;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"Public Sans","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+header{padding:28px 0 18px}
+.kicker{font:500 12px/1 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin:0 0 10px}
+h1{font:700 34px/1.1 var(--display);letter-spacing:-.015em;margin:0 0 10px;max-width:760px}
+h1 em{font-style:normal;background:linear-gradient(transparent 62%,var(--accent-soft) 62%)}
+.lede{color:var(--muted);font-size:16px;max-width:700px;margin:0}
+.priv{display:inline-flex;gap:8px;align-items:center;margin-top:14px;font:500 13px/1.3 var(--body);color:var(--navy);background:var(--navy-soft);border-radius:999px;padding:7px 12px}
+.priv svg{width:14px;height:14px}
+
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:20px;margin:0 0 16px}
+.step{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+.step b{font:600 12px/1 var(--mono);background:var(--navy);color:#fff;border-radius:999px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.step h2{font:600 19px/1.2 var(--display);margin:0}
+.step small{font-size:13px;color:var(--muted);margin-left:auto}
+
+.data-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.drop{border:1.5px dashed #B9B5A8;border-radius:8px;padding:18px;text-align:center;background:var(--soft);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px}
+.drop.over{border-color:var(--navy);background:var(--navy-soft)}
+.drop strong{font-weight:600}
+.drop span{color:var(--muted);font-size:13px}
+.how{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:14px 16px;margin:0}
+.how ol{margin:6px 0 0;padding-left:18px}
+.status{margin:12px 0 0;font-size:14px}
+.status.ok{color:var(--good)} .status.err{color:var(--bad)}
+
+.grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
+.grid > *{min-width:0}
+.costs{position:sticky;top:12px}
+.field{display:grid;grid-template-columns:1fr 112px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #EEECE6}
+.field:last-of-type{border-bottom:none}
+.field label{font-weight:500;font-size:14px;line-height:1.3}
+.field label small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.inp{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:6px;background:#fff;overflow:hidden}
+.inp:focus-within{border-color:var(--navy)}
+.inp span{font:500 13px/1 var(--mono);color:var(--muted);padding:0 0 0 9px}
+.inp span.after{padding:0 9px 0 0}
+.inp input{width:100%;border:0;outline:0;font:500 15px/1 var(--mono);padding:9px 8px;color:var(--ink);background:transparent;min-width:0;text-align:right}
+.linkbtn{background:none;border:0;padding:0;color:var(--navy);font:600 13px/1.3 var(--body);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.wizard{background:var(--soft);border-radius:8px;padding:12px 14px;margin:6px 0 4px}
+.wizard .field{grid-template-columns:1fr 104px;border-bottom-color:#E6E3DA;padding:6px 0}
+.wizard .res{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px}
+.wizard .res b{font:600 18px/1 var(--mono)}
+
+.btn{font:600 14px/1 var(--body);border-radius:7px;padding:11px 16px;cursor:pointer;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);min-height:42px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.navy{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn:focus-visible,.linkbtn:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+
+.empty{color:var(--muted);text-align:center;padding:40px 10px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 16px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--soft)}
+.kpi .l{font:500 11px/1.2 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kpi .v{font:700 24px/1.1 var(--display);margin-top:6px;letter-spacing:-.01em}
+.kpi .s{font-size:12px;color:var(--muted);margin-top:2px}
+.kpi.bad{background:var(--bad-soft);border-color:#F1C7C2} .kpi.bad .v{color:var(--bad)}
+.kpi.warn{background:var(--accent-soft);border-color:#F0DCA8}
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:12px 14px;border-radius:6px;margin:0 0 16px;font-size:14px}
+.callout b{font-weight:700}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:760px}
+th,td{padding:10px 12px;text-align:right;border-bottom:1px solid #EEECE6;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font:500 11px/1.2 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;background:var(--soft)}
+td.num{font-family:var(--mono);font-size:13.5px}
+tr.loss td:first-child{box-shadow:inset 4px 0 0 var(--bad)}
+.pill{display:inline-block;font:600 12px/1 var(--mono);padding:4px 7px;border-radius:4px}
+.pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.good{background:var(--good-soft);color:var(--good)} .pill.mid{background:var(--accent-soft);color:#7A5300}
+.muted{color:var(--muted)}
+.tools{display:flex;gap:10px;justify-content:space-between;align-items:center;margin:12px 0 0;flex-wrap:wrap}
+.tools .muted{font-size:13px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:#fff;font:500 13px/1 var(--body);padding:8px 11px;cursor:pointer;color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+
+.qc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end}
+.qc label{font:500 12px/1.2 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;display:grid;gap:6px}
+.qc select{font:500 14px/1 var(--body);padding:9px 8px;border:1.5px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-height:40px}
+.verdict{margin-top:14px;border-radius:8px;padding:14px 16px;font-size:15px;display:none}
+.verdict.show{display:block}
+.verdict.bad{background:var(--bad-soft);border-left:4px solid var(--bad)}
+.verdict.good{background:var(--good-soft);border-left:4px solid var(--good)}
+.verdict.mid{background:var(--accent-soft);border-left:4px solid var(--accent)}
+.verdict .row{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font:500 13px/1.4 var(--mono);color:var(--ink)}
+
+footer{padding:10px 0 30px;font-size:13px;color:var(--muted)}
+footer a{color:inherit}
+
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr}
+  .costs{position:static}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .qc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@media (max-width:620px){
+  h1{font-size:27px}
+  .data-row{grid-template-columns:1fr}
+  .card{padding:16px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <p class="kicker">Job Profit Check &middot; HVAC and plumbing</p>
+  <h1>Find the jobs that <em>look profitable in Jobber</em> but lose money.</h1>
+  <p class="lede">Jobber's job costing leaves out drive time, the truck and shop overhead. Load your one-off jobs export, enter a few costs, and see your real profit by job type and what you'd need to charge.</p>
+  <span class="priv"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>Your file is read in your browser. Nothing is uploaded or saved.</span>
+</header>
+
+<section class="card" id="dataCard">
+  <div class="step"><b>1</b><h2>Load your jobs</h2></div>
+  <div class="data-row">
+    <div>
+      <label class="drop" id="drop" tabindex="0">
+        <strong>Drop your Jobber CSV here</strong>
+        <span>or click to choose the file</span>
+        <input type="file" id="file" accept=".csv,text/csv" hidden>
+      </label>
+      <p class="status" id="status" hidden></p>
+    </div>
+    <div class="how">
+      <strong>Getting the file from Jobber</strong>
+      <ol>
+        <li>Insights &rarr; Reports &rarr; One-off jobs</li>
+        <li>Set the date range (last 90 days works well)</li>
+        <li>Email CSV &rarr; all columns</li>
+      </ol>
+      <p style="margin:10px 0 0">No file handy? <button class="linkbtn" id="sample" type="button">Try it with a sample 4-truck shop</button></p>
+    </div>
+  </div>
+</section>
+
+<div class="grid">
+  <section class="card costs">
+    <div class="step"><b>2</b><h2>Your costs</h2></div>
+    <div class="field"><label for="wage">Tech hourly wage<small>average, before taxes</small></label><div class="inp"><span>$</span><input id="wage" inputmode="decimal" value="30"></div></div>
+    <div class="field"><label for="burden">Payroll taxes + benefits<small>about 25 to 35% at most shops</small></label><div class="inp"><input id="burden" inputmode="decimal" value="30"><span class="after">%</span></div></div>
+    <div class="field"><label for="truck">Truck cost per hour<small>payment, fuel, insurance, upkeep</small></label><div class="inp"><span>$</span><input id="truck" inputmode="decimal" value="14"></div></div>
+    <div class="field"><label for="driveSvc">Drive per service call<small>round trip, hours</small></label><div class="inp"><input id="driveSvc" inputmode="decimal" value="0.75"><span class="after">hr</span></div></div>
+    <div class="field"><label for="driveIns">Drive per install<small>includes supply house run</small></label><div class="inp"><input id="driveIns" inputmode="decimal" value="1.25"><span class="after">hr</span></div></div>
+    <div class="field"><label for="overhead">Shop overhead per tech hour<small><button class="linkbtn" id="wizBtn" type="button">Not sure? Work it out</button></small></label><div class="inp"><span>$</span><input id="overhead" inputmode="decimal" value="30"></div></div>
+    <div class="wizard" id="wizard" hidden>
+      <div class="field"><label for="wRent">Rent + utilities<small>per month</small></label><div class="inp"><span>$</span><input id="wRent" inputmode="decimal" value="2800"></div></div>
+      <div class="field"><label for="wIns">Insurance + licenses</label><div class="inp"><span>$</span><input id="wIns" inputmode="decimal" value="1600"></div></div>
+      <div class="field"><label for="wOffice">Office staff pay</label><div class="inp"><span>$</span><input id="wOffice" inputmode="decimal" value="4200"></div></div>
+      <div class="field"><label for="wSoft">Software + phones<small>Jobber, QuickBooks, etc.</small></label><div class="inp"><span>$</span><input id="wSoft" inputmode="decimal" value="650"></div></div>
+      <div class="field"><label for="wMkt">Marketing</label><div class="inp"><span>$</span><input id="wMkt" inputmode="decimal" value="1500"></div></div>
+      <div class="field"><label for="wOther">Everything else<small>accountant, tools, uniforms</small></label><div class="inp"><span>$</span><input id="wOther" inputmode="decimal" value="900"></div></div>
+      <div class="field"><label for="wTechs">Field techs</label><div class="inp"><input id="wTechs" inputmode="decimal" value="4"></div></div>
+      <div class="field"><label for="wHrs">Billable hours per tech<small>per week, on jobs</small></label><div class="inp"><input id="wHrs" inputmode="decimal" value="30"><span class="after">hr</span></div></div>
+      <div class="res"><span>Overhead per tech hour <b id="wOut">$0</b></span><button class="btn navy" id="wUse" type="button">Use this</button></div>
+    </div>
+    <div class="field"><label for="margin">Target net margin<small>what you want left after everything</small></label><div class="inp"><input id="margin" inputmode="decimal" value="15"><span class="after">%</span></div></div>
+  </section>
+
+  <div>
+    <section class="card" id="results">
+      <div class="step"><b>3</b><h2>Real profit by job type</h2><small id="periodNote"></small></div>
+      <div id="resultsBody"><p class="empty">Load your Jobber export or the sample shop to see results.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="step"><b>4</b><h2>Check a quote before you send it</h2></div>
+      <div class="qc">
+        <label>Job type<select id="qType"></select></label>
+        <label>Tech hours on site<div class="inp"><input id="qHrs" inputmode="decimal" value="2"><span class="after">hr</span></div></label>
+        <label>Parts + materials<div class="inp"><span>$</span><input id="qMat" inputmode="decimal" value="120"></div></label>
+        <label>Your price<div class="inp"><span>$</span><input id="qPrice" inputmode="decimal" value="349"></div></label>
+        <button class="btn primary" id="qGo" type="button">Check</button>
+      </div>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+    </section>
+  </div>
+</div>
+
+<footer>Made by Prem Doshi &middot; <a href="https://premdoshi.com">premdoshi.com</a> &middot; Not affiliated with Jobber.</footer>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var jobs = null, groupMode = 'type', source = '';
+
+  // ---------- Job type from title ----------
+  var TYPES = [
+    ['Water heater',              /water\s*heater|hot\s*water|tankless/i, true],
+    ['Drain / sewer',             /drain|sewer|clog|snake|jett?ing|backup/i, false],
+    ['Maintenance / tune-up',     /tune|maint|clean|inspect|check-?up|\bpm\b|membership|agreement visit/i, false],
+    ['Repair',                    /repair|fix|leak|capacitor|contactor|motor|thermostat|valve|blower|igniter|ignitor|flame sensor|faucet|toilet|pipe|disposal/i, false],
+    ['System install',            /install|replace(ment)?\b|new\s+(system|unit|furnace|ac|a\/c|condenser|boiler|heat pump)|change-?out/i, true],
+    ['Diagnostic / service call', /diag|service call|trip|no heat|no cool|not (heating|cooling)|callback|warranty|troubleshoot/i, false]
+  ];
+  var INSTALL_TYPES = {'Water heater':1, 'System install':1};
+  function typeOf(title){
+    for(var k=0;k<TYPES.length;k++){ if(TYPES[k][1].test(title||'')) return TYPES[k][0]; }
+    return 'Other';
+  }
+  var DEFAULT_HRS = {'Water heater':5,'Drain / sewer':1.5,'Maintenance / tune-up':1.5,'System install':16,'Diagnostic / service call':1.25,'Repair':2.5,'Other':2};
+
+  // ---------- CSV ----------
+  function parseCSV(text){
+    text = text.replace(/^﻿/, '');
+    var rows = [], row = [], f = '', q = false;
+    for(var i=0;i<text.length;i++){
+      var c = text[i];
+      if(q){
+        if(c === '"'){ if(text[i+1] === '"'){ f += '"'; i++; } else q = false; }
+        else f += c;
+      } else if(c === '"') q = true;
+      else if(c === ','){ row.push(f); f = ''; }
+      else if(c === '\n' || c === '\r'){
+        if(c === '\r' && text[i+1] === '\n') i++;
+        row.push(f); rows.push(row); row = []; f = '';
+      } else f += c;
+    }
+    if(f !== '' || row.length){ row.push(f); rows.push(row); }
+    return rows.filter(function(r){ return r.some(function(x){ return x.trim() !== ''; }); });
+  }
+  function money(v){ if(v==null) return NaN; var s = String(v).replace(/[$,\s]/g,''); if(/^\(.*\)$/.test(s)) s = '-'+s.slice(1,-1); return s===''?NaN:parseFloat(s); }
+  function hours(v){
+    if(v==null) return NaN; var s = String(v).trim().toLowerCase(); if(!s) return NaN;
+    var m;
+    if((m = s.match(/^(\d+):(\d{1,2})(?::\d{1,2})?$/))) return +m[1] + (+m[2])/60;
+    if((m = s.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?$/)) && (m[1]||m[2])) return (+(m[1]||0)) + (+(m[2]||0))/60;
+    var n = parseFloat(s); return isNaN(n) ? NaN : n;
+  }
+  function findCol(head, names){
+    var norm = head.map(function(h){ return h.toLowerCase().replace(/\s+/g,' ').trim(); });
+    for(var k=0;k<names.length;k++){ var ix = norm.indexOf(names[k]); if(ix > -1) return ix; }
+    for(k=0;k<names.length;k++){ for(var j=0;j<norm.length;j++){ if(norm[j].indexOf(names[k]) === 0) return j; } }
+    return -1;
+  }
+  function fromCSV(text){
+    var rows = parseCSV(text);
+    if(rows.length < 2) throw new Error('That file looks empty.');
+    var head = rows[0];
+    var c = {
+      title: findCol(head, ['title','job title']),
+      num:   findCol(head, ['job #','job number']),
+      rev:   findCol(head, ['job revenue ($)','subtotal ($)','total ($)','job revenue','subtotal','total']),
+      time:  findCol(head, ['time tracked']),
+      labor: findCol(head, ['labour cost total ($)','labor cost total ($)','labour cost total','labor cost total']),
+      items: findCol(head, ['line item cost total ($)','line item cost total']),
+      exp:   findCol(head, ['expenses total ($)','expenses total']),
+      date:  findCol(head, ['closed date','schedule start date','created date'])
+    };
+    if(c.title < 0 || c.rev < 0) throw new Error('Could not find the Title and revenue columns. Export the One-off jobs report with all columns.');
+    var out = [];
+    for(var r=1;r<rows.length;r++){
+      var x = rows[r];
+      var rev = money(x[c.rev]);
+      if(isNaN(rev)) continue;
+      out.push({
+        title: (x[c.title]||'').trim(), num: c.num>-1 ? x[c.num] : '',
+        rev: rev,
+        hrs: c.time>-1 ? hours(x[c.time]) : NaN,
+        laborCol: c.labor>-1 ? money(x[c.labor]) : NaN,
+        items: c.items>-1 ? (money(x[c.items])||0) : 0,
+        exp: c.exp>-1 ? (money(x[c.exp])||0) : 0,
+        date: c.date>-1 ? x[c.date] : ''
+      });
+    }
+    if(!out.length) throw new Error('No jobs with a revenue amount were found in that file.');
+    out.hasTime = c.time > -1; out.hasLabor = c.labor > -1; out.hasItems = c.items > -1;
+    return out;
+  }
+
+  // ---------- Sample shop ----------
+  function sample(){
+    var seed = 7; function rnd(){ seed = (seed*16807) % 2147483647; return (seed-1)/2147483646; }
+    function between(a,b,step){ var v = a + rnd()*(b-a); return step ? Math.round(v/step)*step : v; }
+    var spec = [
+      ['Diagnostic - no heat', 5, [89,99], [1.0,1.6], [0,15]],
+      ['Service call - AC not cooling', 4, [89,99], [1.0,1.5], [0,20]],
+      ['Furnace tune-up', 6, [129,149], [1.25,1.75], [15,30]],
+      ['AC maintenance visit', 4, [129,139], [1.25,1.75], [15,30]],
+      ['Repair - capacitor / motor', 5, [280,520], [1.5,2.75], [40,160]],
+      ['Leak repair', 3, [350,650], [2,3.5], [40,180]],
+      ['Drain clearing', 6, [195,295], [1.0,2.25], [5,20]],
+      ['Water heater replacement', 4, [1650,2200], [4,6], [750,1100]],
+      ['New system install - furnace + AC', 3, [7800,11500], [14,22], [3600,5200]]
+    ];
+    var out = [], n = 1001;
+    spec.forEach(function(s){
+      for(var k=0;k<s[1];k++){
+        var h = between(s[3][0], s[3][1], 0.25);
+        out.push({ title:s[0], num:String(n++), rev:between(s[2][0], s[2][1], 5), hrs:h, laborCol:+(h*32).toFixed(2), items:+between(s[4][0], s[4][1]).toFixed(2), exp:0 });
+      }
+    });
+    out.push({title:'Callback - no cool (warranty)', num:String(n++), rev:0, hrs:1.25, laborCol:40, items:0, exp:0});
+    out.push({title:'Callback - water heater leak', num:String(n++), rev:0, hrs:1.5, laborCol:48, items:22, exp:0});
+    out.hasTime = true; out.hasLabor = true; out.hasItems = true;
+    return out;
+  }
+
+  // ---------- Costs ----------
+  function num(id){ var v = parseFloat(String($(id).value).replace(/[$,%\s]/g,'')); return isNaN(v) ? 0 : v; }
+  function costs(){
+    return { wage:num('wage'), burden:num('burden')/100, truck:num('truck'), driveSvc:num('driveSvc'), driveIns:num('driveIns'), oh:num('overhead'), margin:Math.min(num('margin'),90)/100 };
+  }
+  function jobCost(j, t, C){
+    var loaded = C.wage*(1+C.burden);
+    var h = j.hrs;
+    if(!(h > 0)) h = (j.laborCol > 0 && loaded > 0) ? j.laborCol/loaded : DEFAULT_HRS[t];
+    var drive = INSTALL_TYPES[t] ? C.driveIns : C.driveSvc;
+    var paid = h + drive;
+    var materials = (j.items||0) + (j.exp||0);
+    var trueCost = paid*loaded + paid*C.truck + paid*C.oh + materials;
+    var jobberCost = (j.laborCol > 0 ? j.laborCol : h*loaded) + materials;
+    return { h:h, trueCost:trueCost, jobberProfit:j.rev - jobberCost, profit:j.rev - trueCost };
+  }
+
+  // ---------- Render ----------
+  function fmt(n){ var s = Math.round(Math.abs(n)).toLocaleString('en-US'); return (n<0?'-$':'$') + s; }
+  function pct(n){ return (isFinite(n) ? Math.round(n*100) : 0) + '%'; }
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
+  var lastRows = [];
+  function render(){
+    if(!jobs){ return; }
+    var C = costs(), groups = {}, order = [], lost = 0, lostAmt = 0, rev = 0, trueP = 0, jobberP = 0, free = [], freeCost = 0;
+    jobs.forEach(function(j){
+      var t = typeOf(j.title), r = jobCost(j, t, C);
+      if(j.rev <= 0){ free.push(j); freeCost += r.trueCost; trueP += r.profit; jobberP += r.jobberProfit; return; }
+      var key = groupMode === 'type' ? t : (j.title || '(no title)');
+      if(!groups[key]){ groups[key] = {name:key, type:t, n:0, rev:0, cost:0, profit:0, jobber:0, hrs:0, short:0}; order.push(key); }
+      var g = groups[key]; g.n++; g.rev += j.rev; g.cost += r.trueCost; g.profit += r.profit; g.jobber += r.jobberProfit; g.hrs += r.h;
+      var target = r.trueCost/(1-C.margin); if(target > j.rev) g.short += target - j.rev;
+      rev += j.rev; trueP += r.profit; jobberP += r.jobberProfit;
+      if(r.profit < 0){ lost++; lostAmt += r.profit; }
+    });
+    var rows = order.map(function(k){ return groups[k]; }).sort(function(a,b){ return (a.profit/a.rev) - (b.profit/b.rev); });
+    lastRows = rows;
+    var shortTotal = rows.reduce(function(s,g){ return s + g.short; }, 0);
+    var paid = jobs.length - free.length;
+    var worst = rows.filter(function(g){ return g.profit < 0; }).sort(function(a,b){ return a.profit - b.profit; })[0];
+
+    var h = '<div class="kpis">';
+    h += '<div class="kpi"><div class="l">Jobs analyzed</div><div class="v">'+paid+'</div><div class="s">'+fmt(rev)+' revenue</div></div>';
+    h += '<div class="kpi'+(lost?' bad':'')+'"><div class="l">Jobs that lost money</div><div class="v">'+lost+'</div><div class="s">'+fmt(lostAmt)+' total</div></div>';
+    h += '<div class="kpi"><div class="l">Profit Jobber shows</div><div class="v">'+fmt(jobberP)+'</div><div class="s">'+pct(jobberP/rev)+' of revenue</div></div>';
+    h += '<div class="kpi warn"><div class="l">Real profit</div><div class="v">'+fmt(trueP)+'</div><div class="s">'+pct(trueP/rev)+' after drive, truck, overhead</div></div>';
+    h += '</div>';
+    if(worst){
+      h += '<div class="callout"><b>'+esc(worst.name)+'</b> lost '+fmt(-worst.profit)+' across '+worst.n+' jobs. Break-even is about '+fmt(worst.cost/worst.n)+' a job and you averaged '+fmt(worst.rev/worst.n)+'. At a '+Math.round(C.margin*100)+'% margin you would charge about '+fmt(worst.cost/worst.n/(1-C.margin))+'.</div>';
+    }
+    h += '<div class="tablewrap"><table><thead><tr><th>'+(groupMode==='type'?'Job type':'Job title')+'</th><th>Jobs</th><th>Avg price</th><th>Jobber profit</th><th>Real profit</th><th>Real margin</th><th>Break-even</th><th>Price at '+Math.round(C.margin*100)+'%</th><th>Left on table</th></tr></thead><tbody>';
+    rows.forEach(function(g){
+      var m = g.profit/g.rev, cls = m < 0 ? 'bad' : (m < C.margin ? 'mid' : 'good');
+      h += '<tr class="'+(g.profit<0?'loss':'')+'"><td>'+esc(g.name)+'</td><td class="num">'+g.n+'</td><td class="num">'+fmt(g.rev/g.n)+'</td><td class="num">'+fmt(g.jobber)+'</td><td class="num">'+fmt(g.profit)+'</td><td><span class="pill '+cls+'">'+pct(m)+'</span></td><td class="num">'+fmt(g.cost/g.n)+'</td><td class="num">'+fmt(g.cost/g.n/(1-C.margin))+'</td><td class="num">'+(g.short>0?fmt(g.short):'<span class="muted">$0</span>')+'</td></tr>';
+    });
+    h += '</tbody></table></div>';
+    h += '<div class="tools"><div class="seg" role="group" aria-label="Group by"><button type="button" data-g="type" aria-pressed="'+(groupMode==='type')+'">By job type</button><button type="button" data-g="title" aria-pressed="'+(groupMode==='title')+'">By exact title</button></div>';
+    h += '<span class="muted">'+fmt(shortTotal)+' left on the table vs. your target margin</span>';
+    h += '<button class="btn" id="dl" type="button">Download price list (CSV)</button></div>';
+    if(free.length){
+      h += '<p class="muted" style="margin:14px 0 0;font-size:13px">'+free.length+' no-charge visit'+(free.length>1?'s':'')+' (likely callbacks or warranty) cost about '+fmt(freeCost)+'. They are counted in real profit but left out of the table.</p>';
+    }
+    var notes = [];
+    if(!jobs.hasTime) notes.push(jobs.hasLabor ? 'No Time tracked column, so hours are estimated from labor cost.' : 'No Time tracked or labor cost columns, so hours use typical times per job type.');
+    if(!jobs.hasItems) notes.push('No line item cost column, so parts and materials are counted as $0. Turn on job costing in Jobber for a sharper read.');
+    if(notes.length) h += '<p class="muted" style="margin:8px 0 0;font-size:13px">'+notes.join(' ')+'</p>';
+    $('resultsBody').innerHTML = h;
+    $('periodNote').textContent = source;
+
+    $('resultsBody').querySelectorAll('[data-g]').forEach(function(b){ b.addEventListener('click', function(){ groupMode = b.getAttribute('data-g'); render(); }); });
+    $('dl').addEventListener('click', download);
+    fillTypes();
+    if($('verdict').classList.contains('show')) quote();
+  }
+
+  function download(){
+    var C = costs();
+    var lines = [['Job type','Jobs','Current avg price','Break-even','Price at '+Math.round(C.margin*100)+'% margin']];
+    lastRows.forEach(function(g){ lines.push([g.name, g.n, (g.rev/g.n).toFixed(0), (g.cost/g.n).toFixed(0), (g.cost/g.n/(1-C.margin)).toFixed(0)]); });
+    var csv = lines.map(function(r){ return r.map(function(x){ x = String(x); return /[",\n]/.test(x) ? '"'+x.replace(/"/g,'""')+'"' : x; }).join(','); }).join('\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+    a.download = 'price-list.csv'; document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  // ---------- Quote check ----------
+  function fillTypes(){
+    var sel = $('qType'), cur = sel.value;
+    var names = TYPES.map(function(t){ return t[0]; }).concat(['Other']);
+    if(sel.options.length === names.length) return;
+    sel.innerHTML = names.map(function(n){ return '<option>'+esc(n)+'</option>'; }).join('');
+    sel.value = cur || 'Repair';
+  }
+  function quote(){
+    var C = costs(), t = $('qType').value, h = num('qHrs'), mat = num('qMat'), price = num('qPrice');
+    var r = jobCost({hrs:h, items:mat, exp:0, rev:price, laborCol:NaN}, t, C);
+    var m = price > 0 ? r.profit/price : -1, target = r.trueCost/(1-C.margin);
+    var v = $('verdict'), cls, msg;
+    if(r.profit < 0){ cls = 'bad'; msg = '<b>This quote loses '+fmt(-r.profit)+'.</b> Break-even is '+fmt(r.trueCost)+'. Charge at least '+fmt(target)+' to hit your '+Math.round(C.margin*100)+'% margin.'; }
+    else if(m < C.margin){ cls = 'mid'; msg = '<b>Profitable, but under your target.</b> You keep '+fmt(r.profit)+' ('+pct(m)+'). '+fmt(target)+' gets you to '+Math.round(C.margin*100)+'%.'; }
+    else { cls = 'good'; msg = '<b>Good to send.</b> You keep '+fmt(r.profit)+' ('+pct(m)+') after drive time, the truck and overhead.'; }
+    v.className = 'verdict show ' + cls;
+    v.innerHTML = msg + '<div class="row"><span>Paid hours '+(r.h + (INSTALL_TYPES[t]?C.driveIns:C.driveSvc)).toFixed(2)+'</span><span>True cost '+fmt(r.trueCost)+'</span><span>Price at target '+fmt(target)+'</span></div>';
+  }
+
+  // ---------- Overhead wizard ----------
+  function wiz(){
+    var monthly = ['wRent','wIns','wOffice','wSoft','wMkt','wOther'].reduce(function(s,id){ return s + num(id); }, 0);
+    var hrs = num('wTechs') * num('wHrs') * 4.33;
+    var v = hrs > 0 ? monthly/hrs : 0;
+    $('wOut').textContent = '$' + v.toFixed(2);
+    return v;
+  }
+
+  // ---------- Wire up ----------
+  function load(list, label){
+    jobs = list; source = label;
+    var st = $('status'); st.hidden = false; st.className = 'status ok';
+    st.textContent = list.length + ' jobs loaded' + (label ? ' from ' + label : '') + '.';
+    render();
+    if(window.innerWidth < 900) $('results').scrollIntoView({behavior:'smooth'});
+  }
+  function readFile(f){
+    if(!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      try { load(fromCSV(rd.result), f.name); }
+      catch(e){ var st = $('status'); st.hidden = false; st.className = 'status err'; st.textContent = e.message; }
+    };
+    rd.readAsText(f);
+  }
+  $('file').addEventListener('change', function(e){ readFile(e.target.files[0]); });
+  var drop = $('drop');
+  ['dragenter','dragover'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave','drop'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function(e){ readFile(e.dataTransfer.files[0]); });
+  drop.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); $('file').click(); } });
+  $('sample').addEventListener('click', function(){ load(sample(), 'the sample shop'); });
+  ['wage','burden','truck','driveSvc','driveIns','overhead','margin'].forEach(function(id){ $(id).addEventListener('input', render); });
+  $('wizBtn').addEventListener('click', function(){ $('wizard').hidden = !$('wizard').hidden; wiz(); });
+  ['wRent','wIns','wOffice','wSoft','wMkt','wOther','wTechs','wHrs'].forEach(function(id){ $(id).addEventListener('input', wiz); });
+  $('wUse').addEventListener('click', function(){ $('overhead').value = wiz().toFixed(2); $('wizard').hidden = true; render(); });
+  $('qGo').addEventListener('click', quote);
+  ['qHrs','qMat','qPrice','qType'].forEach(function(id){ $(id).addEventListener('change', function(){ if($('verdict').classList.contains('show')) quote(); }); });
+  fillTypes();
+})();
+</script>
+</body>
+</html>
