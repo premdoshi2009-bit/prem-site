@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Weld Symbols Practice</title>
-<meta name="description" content="Practice reading AWS weld symbols in the browser. Free, no login, nothing saved.">
+<meta name="description" content="Hands-on practice reading and building AWS weld symbols in the browser. Free, no login, nothing saved.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
-/* Layout: one question at a time on a print-paper card. The symbol drawing sits on a faint grid like a shop print; answers stack below. Ends on a score card students can print or screenshot. */
+/* Layout: one task at a time on a print-paper card. Drawings sit on a faint grid like a shop print. Task types: build the symbol, tap the spot, place the labels, plus a few multiple choice. Ends on a score card students can print or screenshot. */
 :root{
   color-scheme:light;
   --bg:#EEF0EC; --paper:#FFFFFF; --ink:#16202A; --muted:#5D6772; --line:#D7DCD6;
-  --print:#1F4E79; --grid:#E6ECF2;
+  --print:#1F4E79; --print-soft:#E3ECF5; --grid:#E6ECF2;
   --accent:#D9480F; --accent-ink:#FFFFFF;
   --good:#1F7A4D; --good-soft:#E3F2EA; --bad:#B42318; --bad-soft:#FCE9E7;
   --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
@@ -27,23 +27,62 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);min-height:100vh;display:flex;flex-direction:column;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-header{max-width:760px;width:100%;margin:0 auto;padding:22px 20px 8px;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{max-width:820px;width:100%;margin:0 auto;padding:22px 20px 8px;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .brand{font:700 22px/1.1 var(--display);letter-spacing:-.01em;margin:0}
 .brand span{color:var(--accent)}
 .meta{font:500 12px/1 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-main{max-width:760px;width:100%;margin:0 auto;padding:8px 20px 24px;flex:1}
+main{max-width:820px;width:100%;margin:0 auto;padding:8px 20px 24px;flex:1}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:24px}
 .progress{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin:0 0 18px}
 .progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s ease}
-.qhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.qhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px}
 .qnum{font:500 13px/1 var(--mono);color:var(--muted)}
 .topic{font:500 12px/1 var(--mono);color:var(--print);background:var(--grid);padding:5px 8px;border-radius:4px}
-h2{font:600 22px/1.3 var(--display);margin:0 0 16px}
-.drawing{border:1px solid var(--line);border-radius:8px;margin:0 0 18px;
+h2{font:600 21px/1.35 var(--display);margin:0 0 6px}
+.hint{color:var(--muted);font-size:14px;margin:0 0 14px}
+.drawing{border:1px solid var(--line);border-radius:8px;margin:0 0 16px;position:relative;
   background-color:#FAFCFE;
   background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
   background-size:20px 20px}
-.drawing svg{display:block;width:100%;height:auto;max-height:280px;margin:0 auto}
+.drawing svg{display:block;width:100%;height:auto;max-height:260px;margin:0 auto}
+.drawing .cap{position:absolute;left:10px;top:8px;font:500 11px/1 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pair .drawing{margin-bottom:16px}
+.spec{border:1px dashed var(--print);background:var(--print-soft);border-radius:8px;padding:14px 16px;margin:0 0 16px;font:500 16px/1.5 var(--body)}
+.spec .cap{display:block;font:500 11px/1 var(--mono);color:var(--print);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+
+/* tap targets inside svg */
+.hit{cursor:pointer;fill:transparent;stroke:transparent;stroke-width:2}
+.hit:hover{fill:rgba(217,72,15,.10);stroke:rgba(217,72,15,.55);stroke-dasharray:4 3}
+.hit.on{fill:rgba(31,122,77,.14);stroke:var(--good);stroke-dasharray:none}
+.hit.off{fill:rgba(180,35,24,.12);stroke:var(--bad);stroke-dasharray:none}
+.locked .hit{cursor:default;pointer-events:none}
+.zone{cursor:pointer;fill:rgba(31,78,121,.04);stroke:#8FA8C2;stroke-width:1.6;stroke-dasharray:5 4}
+.zone:hover{fill:rgba(217,72,15,.10);stroke:var(--accent)}
+.slot{fill:#fff;stroke:#8FA8C2;stroke-width:1.6;stroke-dasharray:5 4;cursor:pointer}
+.slot.ready{stroke:var(--accent);fill:rgba(217,72,15,.06)}
+.slot.filled{stroke:var(--print);stroke-dasharray:none}
+.slot.right{stroke:var(--good);fill:var(--good-soft);stroke-dasharray:none}
+.slot.wrong{stroke:var(--bad);fill:var(--bad-soft);stroke-dasharray:none}
+
+/* builder */
+.builder{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:center}
+.row > span{font:500 12px/1.2 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 14px/1 var(--body);color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:999px;padding:9px 13px;cursor:pointer;min-height:38px;display:inline-flex;align-items:center;gap:7px}
+.chip:hover:not(:disabled){border-color:var(--print)}
+.chip[aria-pressed="true"]{background:var(--print);border-color:var(--print);color:#fff}
+.chip:focus-visible{outline:3px solid var(--print);outline-offset:2px}
+.chip:disabled{cursor:default;opacity:.85}
+.chip.mono{font-family:var(--mono)}
+.chip svg{width:22px;height:16px;flex:none}
+.chip.right{border-color:var(--good);background:var(--good-soft);color:var(--ink)}
+.chip.wrong{border-color:var(--bad);background:var(--bad-soft);color:var(--ink)}
+.tray{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:0 0 4px}
+.tray .chip{font-family:var(--mono);font-size:16px;padding:10px 16px;border-radius:6px}
+.tray .chip.used{opacity:.35}
+
 .opts{display:grid;gap:10px;margin:0;padding:0;list-style:none}
 .opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;font:500 16px/1.4 var(--body);color:var(--ink);
   background:var(--paper);border:1.5px solid var(--line);border-radius:8px;padding:12px 14px;cursor:pointer;min-height:48px}
@@ -53,16 +92,20 @@ h2{font:600 22px/1.3 var(--display);margin:0 0 16px}
 .opt:disabled{cursor:default}
 .opt.right{border-color:var(--good);background:var(--good-soft)}
 .opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+
 .feedback{margin:16px 0 0;padding:14px 16px;border-radius:8px;border-left:4px solid var(--good);background:var(--good-soft)}
 .feedback.no{border-left-color:var(--bad);background:var(--bad-soft)}
 .feedback b{display:block;margin-bottom:2px}
+.feedback ul{margin:6px 0 6px;padding-left:20px}
 .actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}
 .btn{font:600 15px/1 var(--body);border-radius:8px;padding:13px 20px;cursor:pointer;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);min-height:46px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.4;cursor:default}
 .btn:focus-visible{outline:3px solid var(--print);outline-offset:2px}
-.intro p{margin:0 0 12px;color:var(--ink)}
+
+.intro p{margin:0 0 12px}
 .intro ul{margin:0 0 18px;padding-left:20px;color:var(--muted)}
-.intro h2{font-size:26px}
+.intro h2{font-size:26px;margin-bottom:12px}
 .score{display:flex;align-items:baseline;gap:14px;margin:4px 0 18px;flex-wrap:wrap}
 .score .big{font:700 56px/1 var(--display);letter-spacing:-.02em}
 .score .of{font:500 15px/1.3 var(--mono);color:var(--muted)}
@@ -74,11 +117,13 @@ h2{font:600 22px/1.3 var(--display);margin:0 0 16px}
 .review ul{margin:0;padding-left:20px}
 .review li{margin:0 0 4px}
 .note{font-size:13px;color:var(--muted);margin:14px 0 0}
-footer{max-width:760px;width:100%;margin:0 auto;padding:6px 20px 22px;font-size:13px;color:var(--muted)}
+footer{max-width:820px;width:100%;margin:0 auto;padding:6px 20px 22px;font-size:13px;color:var(--muted)}
 footer a{color:inherit}
-@media (max-width:560px){
+@media (max-width:640px){
   .card{padding:18px}
-  h2{font-size:19px}
+  h2{font-size:18px}
+  .pair{grid-template-columns:1fr}
+  .row{grid-template-columns:1fr;gap:6px}
   .fields{grid-template-columns:1fr}
   .score .big{font-size:46px}
 }
@@ -96,10 +141,10 @@ footer a{color:inherit}
 </header>
 <main>
   <section class="card intro" id="intro">
-    <h2>Read the symbol, pick the answer.</h2>
-    <p>16 questions on reading weld symbols off a print: which side the weld goes on, weld types, sizes and lengths, supplementary symbols, and a few WPS basics. You'll see why each answer is right as you go.</p>
+    <h2>Read the print. Build the symbol.</h2>
+    <p>13 hands-on tasks on weld symbols. You'll build symbols from joint drawings and written specs, tap the right spot on a symbol, place sizes and lengths where they belong, and answer a few WPS basics. Every task shows you why the answer is right.</p>
     <ul>
-      <li>Takes about 10 minutes on a Chromebook.</li>
+      <li>Takes about 10 to 15 minutes on a Chromebook.</li>
       <li>No login. Nothing you enter is saved or sent anywhere.</li>
       <li>At the end you get a score card to print or screenshot for Google Classroom.</li>
     </ul>
@@ -110,10 +155,13 @@ footer a{color:inherit}
     <div class="progress" aria-hidden="true"><i id="bar"></i></div>
     <div class="qhead"><span class="qnum" id="qnum"></span><span class="topic" id="topic"></span></div>
     <h2 id="prompt"></h2>
-    <div class="drawing" id="drawing" hidden></div>
-    <ul class="opts" id="opts"></ul>
+    <p class="hint" id="hint" hidden></p>
+    <div id="stage"></div>
     <div class="feedback" id="feedback" hidden aria-live="polite"></div>
-    <div class="actions"><button class="btn primary" id="next" type="button" hidden>Next</button></div>
+    <div class="actions">
+      <button class="btn primary" id="check" type="button" hidden>Check</button>
+      <button class="btn primary" id="next" type="button" hidden>Next</button>
+    </div>
   </section>
 
   <section class="card" id="done" hidden>
@@ -135,42 +183,38 @@ footer a{color:inherit}
 
 <script>
 (function(){
-  // ---------- Drawing ----------
-  // Reference line runs x 130..370 at y 110. The weld symbol sits at x ~240.
-  // Arrow side = below the line, other side = above (AWS A2.4).
-  var INK = '#1F4E79';
+  var INK = '#1F4E79', BEAD = '#D9480F', STEEL = '#C9D3DD';
+  // Symbol frame: reference line x 130..370 at y 110, symbol centered at x 240.
+  // Arrow side = below the reference line, other side = above (AWS A2.4).
   var Y = 110, X0 = 130, X1 = 370, SX = 240;
 
-  function esc(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
-  function text(x,y,s,anchor){return '<text x="'+x+'" y="'+y+'" text-anchor="'+(anchor||'middle')+'" font-family="IBM Plex Mono,monospace" font-size="19" font-weight="500" fill="'+INK+'">'+esc(s)+'</text>';}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function txt(x,y,s,anchor,size){return '<text x="'+x+'" y="'+y+'" text-anchor="'+(anchor||'middle')+'" font-family="IBM Plex Mono,monospace" font-size="'+(size||19)+'" font-weight="500" fill="'+INK+'">'+esc(s)+'</text>';}
 
-  // shape for one side; dir = +1 below (arrow side), -1 above (other side)
-  function shape(type,dir){
-    var d = dir, h = 32*d, p;
+  // One weld symbol shape on one side. dir +1 = below (arrow side), -1 = above (other side).
+  function shape(type, d, cx, cy, k){
+    cx = cx==null?SX:cx; cy = cy==null?Y:cy; k = k||1;
+    var h = 32*d*k, w = 16*k;
     switch(type){
       case 'fillet': // perpendicular leg always on the left
-        return '<polyline points="'+(SX-16)+','+Y+' '+(SX-16)+','+(Y+h)+' '+(SX+16)+','+Y+'" fill="none"/>';
+        return '<polyline points="'+(cx-w)+','+cy+' '+(cx-w)+','+(cy+h)+' '+(cx+w)+','+cy+'" fill="none"/>';
       case 'v':
-        return '<polyline points="'+(SX-17)+','+(Y+h)+' '+SX+','+Y+' '+(SX+17)+','+(Y+h)+'" fill="none"/>';
+        return '<polyline points="'+(cx-w-1)+','+(cy+h)+' '+cx+','+cy+' '+(cx+w+1)+','+(cy+h)+'" fill="none"/>';
       case 'bevel':
-        return '<line x1="'+(SX-10)+'" y1="'+Y+'" x2="'+(SX-10)+'" y2="'+(Y+h)+'"/><line x1="'+(SX-10)+'" y1="'+Y+'" x2="'+(SX+16)+'" y2="'+(Y+h)+'"/>';
+        return '<line x1="'+(cx-10*k)+'" y1="'+cy+'" x2="'+(cx-10*k)+'" y2="'+(cy+h)+'"/><line x1="'+(cx-10*k)+'" y1="'+cy+'" x2="'+(cx+w)+'" y2="'+(cy+h)+'"/>';
       case 'square':
-        return '<line x1="'+(SX-8)+'" y1="'+Y+'" x2="'+(SX-8)+'" y2="'+(Y+h)+'"/><line x1="'+(SX+8)+'" y1="'+Y+'" x2="'+(SX+8)+'" y2="'+(Y+h)+'"/>';
+        return '<line x1="'+(cx-8*k)+'" y1="'+cy+'" x2="'+(cx-8*k)+'" y2="'+(cy+h)+'"/><line x1="'+(cx+8*k)+'" y1="'+cy+'" x2="'+(cx+8*k)+'" y2="'+(cy+h)+'"/>';
       case 'plug':
-        p = d>0 ? Y : Y-22;
-        return '<rect x="'+(SX-18)+'" y="'+p+'" width="36" height="22" fill="none"/>';
-      case 'melt': // filled half circle
-        return '<path d="M'+(SX-10)+','+Y+' A10,10 0 0 '+(d>0?0:1)+' '+(SX+10)+','+Y+' Z" fill="'+INK+'"/>';
+        var hh = 22*k, top = d>0 ? cy : cy-hh;
+        return '<rect x="'+(cx-18*k)+'" y="'+top+'" width="'+(36*k)+'" height="'+hh+'" fill="none"/>';
     }
     return '';
   }
 
-  function drawSymbol(o){
-    var s = '<svg viewBox="40 52 440 156" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(o.label||'Weld symbol')+'">';
-    s += '<g stroke="'+INK+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none">';
-    // reference line
+  // Full weld symbol. o: {type, side:'arrow'|'other'|'both', size, length, allAround, field, tail, broken}
+  function symbolParts(o){
+    var s = '<g stroke="'+INK+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none">';
     s += '<line x1="'+X0+'" y1="'+Y+'" x2="'+X1+'" y2="'+Y+'"/>';
-    // arrow line (straight or broken)
     var tip, back;
     if(o.broken){
       s += '<polyline points="'+X0+','+Y+' '+(X0-30)+','+(Y+30)+' '+(X0-30)+','+(Y+50)+' '+(X0-66)+','+(Y+86)+'"/>';
@@ -179,217 +223,416 @@ footer a{color:inherit}
       s += '<line x1="'+X0+'" y1="'+Y+'" x2="'+(X0-70)+'" y2="'+(Y+80)+'"/>';
       tip=[X0-70,Y+80]; back=[X0,Y];
     }
-    // arrowhead
     var ang = Math.atan2(tip[1]-back[1], tip[0]-back[0]), L=15, W=0.42;
-    var a1=[tip[0]-L*Math.cos(ang-W), tip[1]-L*Math.sin(ang-W)], a2=[tip[0]-L*Math.cos(ang+W), tip[1]-L*Math.sin(ang+W)];
-    s += '<polygon points="'+tip.join(',')+' '+a1.join(',')+' '+a2.join(',')+'" fill="'+INK+'"/>';
-    // tail
-    if(o.tail){
-      s += '<polyline points="'+(X1+20)+','+(Y-18)+' '+X1+','+Y+' '+(X1+20)+','+(Y+18)+'"/>';
-    }
-    // weld all around
+    s += '<polygon points="'+tip.join(',')+' '+(tip[0]-L*Math.cos(ang-W))+','+(tip[1]-L*Math.sin(ang-W))+' '+(tip[0]-L*Math.cos(ang+W))+','+(tip[1]-L*Math.sin(ang+W))+'" fill="'+INK+'"/>';
+    if(o.tail){ s += '<polyline points="'+(X1+20)+','+(Y-18)+' '+X1+','+Y+' '+(X1+20)+','+(Y+18)+'"/>'; }
     if(o.allAround){ s += '<circle cx="'+X0+'" cy="'+Y+'" r="9"/>'; }
-    // field weld flag (points toward the tail)
     if(o.field){
       s += '<line x1="'+X0+'" y1="'+Y+'" x2="'+X0+'" y2="'+(Y-42)+'"/>';
       s += '<polygon points="'+X0+','+(Y-42)+' '+(X0+22)+','+(Y-34)+' '+X0+','+(Y-26)+'" fill="'+INK+'"/>';
     }
-    // weld symbols
-    if(o.arrow) s += shape(o.arrow, 1);
-    if(o.other) s += shape(o.other, -1);
-    // contour (flat) line + finish letter, drawn beyond the arrow-side symbol
-    if(o.flat){ s += '<line x1="'+(SX-20)+'" y1="'+(Y+42)+'" x2="'+(SX+20)+'" y2="'+(Y+42)+'"/>'; }
+    var below = o.type && (o.side==='arrow'||o.side==='both');
+    var above = o.type && (o.side==='other'||o.side==='both');
+    if(below) s += shape(o.type, 1);
+    if(above) s += shape(o.type, -1);
     s += '</g>';
-    if(o.flat && o.finish){ s += text(SX, Y+66, o.finish); }
-    if(o.tail){ s += text(X1+28, Y+6, o.tail, 'start'); }
-    // dimensions (arrow side)
-    if(o.size){ s += text(SX-26, Y+26, o.size, 'end'); }
-    if(o.length){ s += text(SX+26, Y+26, o.length, 'start'); }
-    s += '</svg>';
+    if(o.tail && o.tail !== true) s += txt(X1+28, Y+6, o.tail, 'start');
+    if(below){ if(o.size) s += txt(SX-26, Y+26, o.size, 'end'); if(o.length) s += txt(SX+26, Y+26, o.length, 'start'); }
+    if(above){ if(o.size) s += txt(SX-26, Y-12, o.size, 'end'); if(o.length) s += txt(SX+26, Y-12, o.length, 'start'); }
     return s;
   }
+  function svgWrap(inner, label, vb){
+    return '<svg viewBox="'+(vb||'40 52 440 156')+'" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(label||'')+'">'+inner+'</svg>';
+  }
 
-  // ---------- Questions ----------
-  var Q = [
-    { topic:'Arrow side / other side', prompt:'Where does this fillet weld go?',
-      draw:{arrow:'fillet', label:'Fillet weld symbol below the reference line'},
-      opts:['On the arrow side of the joint','On the other side of the joint','On both sides of the joint','All the way around the joint'], a:0,
-      why:'The symbol is below the reference line, and anything below the line goes on the arrow side: the side of the joint the arrow is touching.' },
+  // Joint drawings (cross sections), viewBox 0 0 440 200
+  function arrowTo(x1,y1,x2,y2){
+    var ang=Math.atan2(y2-y1,x2-x1),L=14,W=.42;
+    return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+INK+'" stroke-width="2.6" stroke-linecap="round"/>'+
+      '<polygon points="'+x2+','+y2+' '+(x2-L*Math.cos(ang-W))+','+(y2-L*Math.sin(ang-W))+' '+(x2-L*Math.cos(ang+W))+','+(y2-L*Math.sin(ang+W))+'" fill="'+INK+'"/>';
+  }
+  function jointT(left, right){
+    var s = '<g stroke="'+INK+'" stroke-width="2" fill="'+STEEL+'">';
+    s += '<rect x="70" y="140" width="300" height="26"/>';
+    s += '<rect x="206" y="34" width="28" height="106"/>';
+    s += '</g>';
+    if(left)  s += '<polygon points="206,140 206,110 176,140" fill="'+BEAD+'" stroke="'+INK+'" stroke-width="1.5"/>';
+    if(right) s += '<polygon points="234,140 234,110 264,140" fill="'+BEAD+'" stroke="'+INK+'" stroke-width="1.5"/>';
+    s += arrowTo(70,52,184,124);
+    return svgWrap(s, 'T-joint cross section', '40 20 360 160');
+  }
+  function jointV(){
+    var s = '<g stroke="'+INK+'" stroke-width="2" fill="'+STEEL+'">';
+    s += '<polygon points="70,100 200,100 216,150 70,150"/>';
+    s += '<polygon points="240,100 370,100 370,150 224,150"/>';
+    s += '</g>';
+    s += '<path d="M200,100 Q220,90 240,100 L224,150 L216,150 Z" fill="'+BEAD+'" stroke="'+INK+'" stroke-width="1.5"/>';
+    s += arrowTo(96,40,196,94);
+    return svgWrap(s, 'Butt joint cross section with V-groove', '40 20 360 160');
+  }
 
-    { topic:'Arrow side / other side', prompt:'Same weld, but now the symbol is on top. Where does it go?',
-      draw:{other:'fillet', label:'Fillet weld symbol above the reference line'},
-      opts:['On the arrow side of the joint','On the other side of the joint','On both sides of the joint','Wherever the welder chooses'], a:1,
-      why:'Above the reference line means other side: the side of the joint opposite from where the arrow points.' },
+  // ---------- Tasks ----------
+  // kinds: place (tap above/below), tap (tap a part), labels (place chips into slots), build (symbol builder), mcq
+  var T = [
+    { kind:'place', topic:'Arrow side / other side',
+      prompt:'The print calls for a fillet weld on the other side of the joint. Tap where the triangle goes.',
+      answer:'above',
+      why:'Other side goes above the reference line. Arrow side goes below. The arrow always touches the arrow side of the joint.' },
 
-    { topic:'Arrow side / other side', prompt:'What does this symbol call for?',
-      draw:{arrow:'fillet', other:'fillet', label:'Fillet weld symbols above and below the reference line'},
-      opts:['A fillet weld on both sides of the joint','Two passes on the arrow side','A fillet weld on the arrow side only','A double V-groove weld'], a:0,
-      why:'A symbol on each side of the reference line means weld both sides of the joint.' },
+    { kind:'build', topic:'Build the symbol',
+      prompt:'Build the symbol for the weld in this drawing.', hint:'The shaded bead is the weld. The arrow is touching the left side of the joint.',
+      joint:function(){return jointT(true,false);},
+      target:{type:'fillet', side:'arrow'},
+      why:'Fillet weld, and it sits on the side the arrow touches, so the triangle goes below the line (arrow side).' },
 
-    { topic:'Weld types', prompt:'Which weld does this symbol call for?',
-      draw:{arrow:'v', label:'V shaped symbol below the reference line'},
-      opts:['Fillet weld','V-groove weld','Bevel-groove weld','Square-groove weld'], a:1,
-      why:'The V shape is the V-groove symbol. Both members are prepared, which is why both lines of the V are angled.' },
+    { kind:'build', topic:'Build the symbol',
+      prompt:'Now the joint is welded on both sides. Build the symbol.', hint:'Same T-joint, same arrow.',
+      joint:function(){return jointT(true,true);},
+      target:{type:'fillet', side:'both'},
+      why:'A fillet on each side of the joint means a triangle on each side of the reference line.' },
 
-    { topic:'Weld types', prompt:'Which weld does this symbol call for?',
-      draw:{arrow:'square', label:'Two parallel vertical lines below the reference line'},
-      opts:['Plug weld','Square-groove weld','Seam weld','Edge weld'], a:1,
-      why:'Two parallel lines is a square-groove weld. The edges stay square, so there is no bevel to cut.' },
+    { kind:'tap', topic:'Read the symbol',
+      prompt:'Tap the part of this symbol that tells you the weld gets made at the job site.',
+      sym:{type:'fillet', side:'arrow', size:'1/4', allAround:true, field:true, tail:'GMAW'},
+      answer:'flag',
+      why:'The flag is the field weld symbol. It means the weld is made on site during installation instead of in the shop.' },
 
-    { topic:'Weld types', prompt:'Which weld does this symbol call for?',
-      draw:{arrow:'plug', label:'Rectangle below the reference line'},
-      opts:['Spot weld','Backing bar','Plug or slot weld','Square-groove weld'], a:2,
-      why:'A rectangle is the plug or slot weld symbol. The weld fills a hole or slot in one member to join it to the member underneath.' },
+    { kind:'labels', topic:'Size and length',
+      prompt:'This is a 1/4 in fillet, in 2 in long welds spaced 6 in center to center, made with GMAW. Put each label where it belongs.',
+      hint:'Tap a label, then tap a box. Tap a filled box to clear it.',
+      chips:['GMAW','2-6','1/4'],
+      slots:{left:'1/4', right:'2-6', tail:'GMAW'},
+      why:'Size goes to the left of the symbol. Length and pitch go to the right (length first, then pitch, center to center). The process goes in the tail.' },
 
-    { topic:'Weld types', prompt:'Why is the arrow on this bevel-groove symbol bent?',
-      draw:{arrow:'bevel', broken:true, label:'Bevel groove symbol with a bent arrow'},
+    { kind:'build', topic:'Build the symbol',
+      prompt:'Build the symbol for this groove weld.', hint:'Both plates are beveled to make a V. The arrow points at the top of the joint.',
+      joint:jointV,
+      target:{type:'v', side:'arrow'},
+      why:'Both members are prepared, so it is a V-groove. The weld is on the side the arrow touches, so the V goes below the line.' },
+
+    { kind:'mcq', topic:'Weld types',
+      prompt:'Why is the arrow on this bevel-groove symbol bent?',
+      sym:{type:'bevel', side:'arrow', broken:true},
       opts:['It means the weld is in the vertical position','It points to the member that gets beveled','It means grind the weld after','It is just drawn that way to fit the print'], a:1,
       why:'On bevel and J-groove symbols only one member gets prepared. A break in the arrow points to the member that gets the bevel.' },
 
-    { topic:'Weld types', prompt:'On a fillet weld symbol, which leg of the triangle is always drawn on the left?',
-      draw:{arrow:'fillet', label:'Fillet weld symbol'},
-      opts:['The slanted leg','The vertical (perpendicular) leg','Either one, it does not matter','Whichever side the arrow is on'], a:1,
-      why:'The perpendicular leg of the fillet symbol is always drawn on the left, no matter which way the arrow points. Same rule for bevel and J-groove symbols.' },
+    { kind:'tap', topic:'Read the symbol',
+      prompt:'Tap the part that tells you the weld goes all the way around the joint.',
+      sym:{type:'fillet', side:'arrow', size:'1/4', allAround:true, field:true, tail:'GMAW'},
+      answer:'allaround',
+      why:'The circle where the arrow meets the reference line is the weld-all-around symbol, like a tube welded to a base plate.' },
 
-    { topic:'Size and length', prompt:'What does the 1/4 mean?',
-      draw:{arrow:'fillet', size:'1/4', label:'Fillet weld symbol with 1/4 to the left'},
-      opts:['Weld 1/4 of the joint','Fillet leg size of 1/4 inch','1/4 inch between welds','Use a 1/4 inch electrode'], a:1,
-      why:'The number to the left of a fillet symbol is the weld size, which is the leg length. Here that is a 1/4 inch fillet.' },
+    { kind:'build', topic:'Build from a spec',
+      spec:'3/8 in fillet weld on the other side. It goes all the way around the pipe, and it gets welded on site.',
+      prompt:'Build the symbol for this callout.',
+      target:{type:'fillet', side:'other', size:'3/8', allAround:true, field:true},
+      why:'Other side puts the triangle above the line with 3/8 to its left. All around is the circle at the arrow, and on site is the field weld flag.' },
 
-    { topic:'Size and length', prompt:'What does 2-6 mean on this symbol?',
-      draw:{arrow:'fillet', size:'1/4', length:'2-6', label:'Fillet weld symbol with 1/4 left and 2-6 right'},
-      opts:['Two welds, 6 inches apart edge to edge','2 inch long welds spaced 6 inches center to center','2 inch size, 6 inch total length','2 passes, each 6 inches long'], a:1,
-      why:'This is an intermittent weld. The first number is the length of each weld (2 in) and the second is the pitch, measured center to center (6 in).' },
+    { kind:'build', topic:'Build from a spec',
+      spec:'1/4 in fillet on the arrow side. Intermittent: 2 in welds at 6 in pitch. Process: FCAW.',
+      prompt:'Build the symbol for this callout.',
+      target:{type:'fillet', side:'arrow', size:'1/4', length:'2-6', tail:'FCAW'},
+      why:'Triangle below the line, 1/4 on the left, 2-6 on the right, and FCAW (flux cored arc welding) in the tail.' },
 
-    { topic:'Supplementary symbols', prompt:'What does the circle where the arrow meets the reference line mean?',
-      draw:{arrow:'fillet', allAround:true, label:'Fillet weld symbol with a circle at the arrow junction'},
-      opts:['Spot weld','Weld all around','Inspect this weld','Weld in the round (pipe only)'], a:1,
-      why:'The circle at the junction is the weld-all-around symbol. The weld goes completely around the joint, like a tube welded to a plate.' },
+    { kind:'build', topic:'Build from a spec',
+      spec:'Square-groove weld from both sides. Process: SMAW.',
+      prompt:'Build the symbol for this callout.',
+      target:{type:'square', side:'both', tail:'SMAW'},
+      why:'Square-groove symbol (two parallel lines) on both sides of the reference line, with SMAW (stick) in the tail.' },
 
-    { topic:'Supplementary symbols', prompt:'What does the flag tell you?',
-      draw:{arrow:'fillet', field:true, label:'Fillet weld symbol with a flag at the arrow junction'},
-      opts:['Weld this in the field, at the job site','This weld is critical','Weld it first','Get the weld inspected'], a:0,
-      why:'The flag is the field weld symbol. The weld is made on site during installation instead of in the shop.' },
-
-    { topic:'Supplementary symbols', prompt:'There is a flat line under the symbol with a G under it. What does that mean?',
-      draw:{arrow:'fillet', flat:true, finish:'G', label:'Fillet weld symbol with flat contour line and letter G'},
-      opts:['Weld with GMAW','Finish the weld face flat by grinding','Weld to a gauge line','Use a backing bar'], a:1,
-      why:'The line is the contour symbol (flat), and the letter is the finishing method. G means grinding. M is machining, C chipping, H hammering, R rolling.' },
-
-    { topic:'Tail', prompt:'What does GMAW in the tail tell you?',
-      draw:{arrow:'fillet', tail:'GMAW', label:'Fillet weld symbol with GMAW in the tail'},
-      opts:['Make the weld with gas metal arc (MIG)','Make the weld with stick (SMAW)','The welder’s certification number','The weld gets ground after'], a:0,
-      why:'The tail holds process, specification or other references. GMAW is gas metal arc welding, usually called MIG. SMAW is stick, GTAW is TIG, FCAW is flux core.' },
-
-    { topic:'WPS', prompt:'What is a WPS?',
+    { kind:'mcq', topic:'WPS',
+      prompt:'What is a WPS?',
       opts:['A written procedure listing the variables for making a weld that meets code: process, filler, amps and volts, preheat, positions','A record of a welder passing a bend test','A shop safety plan','The welding machine’s settings chart from the manufacturer'], a:0,
       why:'A Welding Procedure Specification tells the welder how to make the weld. The PQR (Procedure Qualification Record) is the test that backs it up. A welder’s own test is the WPQ.' },
 
-    { topic:'Positions', prompt:'On a plate groove weld test, what is 3G?',
+    { kind:'mcq', topic:'Positions',
+      prompt:'On a plate groove weld test, what is 3G?',
       opts:['Flat','Horizontal','Vertical','Overhead'], a:2,
       why:'For plate groove welds: 1G flat, 2G horizontal, 3G vertical, 4G overhead. Fillet welds use F instead (1F to 4F).' }
   ];
 
-  // ---------- Quiz flow ----------
+  // ---------- Flow ----------
   var $ = function(id){return document.getElementById(id);};
-  var order, i, correct, missed, answered;
+  var i, correct, missed, done, checkFn;
 
   function shuffle(a){ for(var k=a.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1)); var t=a[k]; a[k]=a[j]; a[j]=t;} return a; }
 
   function start(){
-    order = Q.map(function(q){
-      var idx = shuffle(q.opts.map(function(_,n){return n;}));
-      return {q:q, idx:idx};
-    });
     i = 0; correct = 0; missed = [];
     $('intro').hidden = true; $('done').hidden = true; $('quiz').hidden = false;
     show();
   }
 
   function show(){
-    var item = order[i], q = item.q;
-    answered = false;
-    $('qnum').textContent = 'Question ' + (i+1) + ' of ' + order.length;
-    $('topic').textContent = q.topic;
-    $('prompt').textContent = q.prompt;
-    $('bar').style.width = (i/order.length*100) + '%';
-    if(q.draw){ $('drawing').innerHTML = drawSymbol(q.draw); $('drawing').hidden = false; }
-    else { $('drawing').innerHTML = ''; $('drawing').hidden = true; }
-    var ul = $('opts'); ul.innerHTML = '';
-    item.idx.forEach(function(orig, n){
-      var li = document.createElement('li');
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'opt'; b.dataset.orig = orig;
-      b.innerHTML = '<span class="k">'+(n+1)+'</span><span></span>';
-      b.lastChild.textContent = q.opts[orig];
-      b.addEventListener('click', function(){ choose(b); });
-      li.appendChild(b); ul.appendChild(li);
-    });
-    $('feedback').hidden = true; $('next').hidden = true;
-    $('next').textContent = (i === order.length-1) ? 'See score card' : 'Next';
-    var first = ul.querySelector('button'); if(first) first.focus({preventScroll:true});
+    var t = T[i];
+    done = false; checkFn = null;
+    $('qnum').textContent = 'Task ' + (i+1) + ' of ' + T.length;
+    $('topic').textContent = t.topic;
+    $('prompt').textContent = t.prompt;
+    if(t.hint){ $('hint').textContent = t.hint; $('hint').hidden = false; } else { $('hint').hidden = true; }
+    $('bar').style.width = (i/T.length*100) + '%';
+    $('feedback').hidden = true; $('next').hidden = true; $('check').hidden = true; $('check').disabled = false;
+    $('next').textContent = (i === T.length-1) ? 'See score card' : 'Next';
+    var st = $('stage'); st.innerHTML = '';
+    ({place:renderPlace, tap:renderTap, labels:renderLabels, build:renderBuild, mcq:renderMcq})[t.kind](t, st);
   }
 
-  function choose(btn){
-    if(answered) return;
-    answered = true;
-    var q = order[i].q, pick = +btn.dataset.orig, ok = pick === q.a;
-    var buttons = $('opts').querySelectorAll('button');
-    buttons.forEach(function(b){
-      b.disabled = true;
-      if(+b.dataset.orig === q.a) b.classList.add('right');
-    });
-    if(!ok){ btn.classList.add('wrong'); missed.push(q); } else { correct++; }
+  function finishTask(ok, extraHtml){
+    if(done) return; done = true;
+    var t = T[i];
+    if(ok) correct++; else missed.push(t);
     var fb = $('feedback');
     fb.className = 'feedback' + (ok ? '' : ' no');
-    fb.innerHTML = '<b>' + (ok ? 'Correct.' : 'Not quite.') + '</b><span></span>';
-    fb.lastChild.textContent = q.why;
+    fb.innerHTML = '<b>' + (ok ? 'Correct.' : 'Not quite.') + '</b>' + (extraHtml||'') + '<span></span>';
+    fb.lastChild.textContent = t.why;
     fb.hidden = false;
+    $('check').hidden = true;
     $('next').hidden = false; $('next').focus({preventScroll:true});
-    $('bar').style.width = ((i+1)/order.length*100) + '%';
+    $('bar').style.width = ((i+1)/T.length*100) + '%';
+    var st = $('stage'); st.classList.add('locked');
   }
 
   function next(){
-    if(i < order.length-1){ i++; show(); window.scrollTo({top:0, behavior:'smooth'}); }
+    $('stage').classList.remove('locked');
+    if(i < T.length-1){ i++; show(); window.scrollTo({top:0, behavior:'smooth'}); }
     else finish();
+  }
+
+  // --- place: tap above or below the reference line
+  function renderPlace(t, st){
+    var inner = symbolParts({});
+    inner += '<rect class="zone" data-z="above" x="'+(SX-34)+'" y="'+(Y-46)+'" width="68" height="40" rx="4"/>';
+    inner += '<rect class="zone" data-z="below" x="'+(SX-34)+'" y="'+(Y+6)+'" width="68" height="40" rx="4"/>';
+    inner += '<g id="ghost"></g>';
+    st.innerHTML = '<div class="drawing">'+svgWrap(inner,'Reference line with two drop zones')+'</div>';
+    st.querySelectorAll('.zone').forEach(function(z){
+      z.addEventListener('click', function(){
+        if(done) return;
+        var pick = z.getAttribute('data-z');
+        st.querySelector('#ghost').innerHTML = '<g stroke="'+INK+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none">'+shape('fillet', pick==='below'?1:-1)+'</g>';
+        st.querySelectorAll('.zone').forEach(function(zz){ zz.style.display='none'; });
+        finishTask(pick === t.answer);
+      });
+    });
+  }
+
+  // --- tap: tap one part of a full symbol
+  function renderTap(t, st){
+    var inner = symbolParts(t.sym);
+    var hits = [
+      ['flag',      '<rect class="hit" data-p="flag" x="'+(X0-8)+'" y="'+(Y-50)+'" width="38" height="30" rx="4"/>'],
+      ['allaround', '<circle class="hit" data-p="allaround" cx="'+X0+'" cy="'+Y+'" r="16"/>'],
+      ['tail',      '<rect class="hit" data-p="tail" x="'+(X1-4)+'" y="'+(Y-24)+'" width="104" height="48" rx="4"/>'],
+      ['symbol',    '<rect class="hit" data-p="symbol" x="'+(SX-22)+'" y="'+(Y+2)+'" width="44" height="38" rx="4"/>'],
+      ['size',      '<rect class="hit" data-p="size" x="'+(SX-84)+'" y="'+(Y+6)+'" width="58" height="28" rx="4"/>'],
+      ['arrow',     '<rect class="hit" data-p="arrow" x="'+(X0-76)+'" y="'+(Y+22)+'" width="56" height="62" rx="4"/>'],
+      ['ref',       '<rect class="hit" data-p="ref" x="'+(SX+30)+'" y="'+(Y-10)+'" width="96" height="20" rx="4"/>']
+    ];
+    hits.forEach(function(h){ inner += h[1]; });
+    st.innerHTML = '<div class="drawing">'+svgWrap(inner,'Weld symbol with several parts')+'</div>';
+    st.querySelectorAll('.hit').forEach(function(h){
+      h.addEventListener('click', function(){
+        if(done) return;
+        var p = h.getAttribute('data-p'), ok = p === t.answer;
+        h.classList.add(ok ? 'on' : 'off');
+        if(!ok){ var r = st.querySelector('.hit[data-p="'+t.answer+'"]'); if(r) r.classList.add('on'); }
+        finishTask(ok);
+      });
+    });
+  }
+
+  // --- labels: put chips into slots
+  function renderLabels(t, st){
+    var inner = symbolParts({type:'fillet', side:'arrow', tail:true});
+    var slots = { left:[SX-92,Y+6,64,30], right:[SX+24,Y+6,64,30], tail:[X1+24,Y-15,82,30] };
+    Object.keys(slots).forEach(function(k){
+      var r = slots[k];
+      inner += '<g data-slot="'+k+'"><rect class="slot" x="'+r[0]+'" y="'+r[1]+'" width="'+r[2]+'" height="'+r[3]+'" rx="4"/><text x="'+(r[0]+r[2]/2)+'" y="'+(r[1]+21)+'" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="17" font-weight="500" fill="'+INK+'" pointer-events="none"></text></g>';
+    });
+    st.innerHTML = '<div class="drawing">'+svgWrap(inner,'Fillet symbol with empty boxes for labels')+'</div><div class="tray"></div>';
+    var tray = st.querySelector('.tray'), held = null, placed = {};
+    t.chips.forEach(function(c){
+      var b = document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=c; b.dataset.v=c;
+      b.addEventListener('click', function(){
+        if(done || b.classList.contains('used')) return;
+        held = (held===c) ? null : c;
+        tray.querySelectorAll('.chip').forEach(function(x){ x.setAttribute('aria-pressed', x.dataset.v===held ? 'true':'false'); });
+        st.querySelectorAll('.slot').forEach(function(s){ s.classList.toggle('ready', !!held && !s.classList.contains('filled')); });
+      });
+      tray.appendChild(b);
+    });
+    function refresh(){
+      st.querySelectorAll('[data-slot]').forEach(function(g){
+        var k = g.getAttribute('data-slot'), v = placed[k]||'';
+        g.querySelector('text').textContent = v;
+        g.querySelector('rect').classList.toggle('filled', !!v);
+        g.querySelector('rect').classList.remove('ready');
+      });
+      tray.querySelectorAll('.chip').forEach(function(x){
+        var used = Object.keys(placed).some(function(k){return placed[k]===x.dataset.v;});
+        x.classList.toggle('used', used); x.setAttribute('aria-pressed','false');
+      });
+      $('check').hidden = false;
+      $('check').disabled = Object.keys(placed).filter(function(k){return placed[k];}).length < Object.keys(slots).length;
+    }
+    st.querySelectorAll('[data-slot]').forEach(function(g){
+      g.addEventListener('click', function(){
+        if(done) return;
+        var k = g.getAttribute('data-slot');
+        if(held){
+          Object.keys(placed).forEach(function(kk){ if(placed[kk]===held) placed[kk]=''; });
+          placed[k] = held; held = null;
+        } else if(placed[k]){ placed[k] = ''; }
+        refresh();
+      });
+    });
+    refresh();
+    checkFn = function(){
+      var allOk = true;
+      st.querySelectorAll('[data-slot]').forEach(function(g){
+        var k = g.getAttribute('data-slot'), ok = placed[k] === t.slots[k];
+        if(!ok) allOk = false;
+        g.querySelector('rect').classList.add(ok ? 'right' : 'wrong');
+      });
+      finishTask(allOk);
+    };
+  }
+
+  // --- build: assemble a symbol
+  var TYPES = [['fillet','Fillet'],['v','V-groove'],['bevel','Bevel'],['square','Square'],['plug','Plug / slot']];
+  function icon(type){
+    return '<svg viewBox="0 0 44 32" aria-hidden="true"><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><line x1="2" y1="6" x2="42" y2="6"/>'+shape(type,1,22,6,0.62)+'</g></svg>';
+  }
+  function renderBuild(t, st){
+    var state = {type:null, side:null, size:'', length:'', allAround:false, field:false, tail:''};
+    var top = '';
+    if(t.joint){
+      top = '<div class="pair"><div class="drawing"><span class="cap">Print</span>'+t.joint()+'</div><div class="drawing"><span class="cap">Your symbol</span><div id="live"></div></div></div>';
+    } else {
+      top = '<div class="spec"><span class="cap">Callout</span></div><div class="drawing"><span class="cap">Your symbol</span><div id="live"></div></div>';
+    }
+    var rows = [
+      {key:'type', label:'Weld type', opts:TYPES.map(function(x){return [x[0], icon(x[0])+'<span>'+x[1]+'</span>'];})},
+      {key:'side', label:'Side', opts:[['arrow','Arrow side'],['other','Other side'],['both','Both sides']]},
+      {key:'size', label:'Size', mono:true, opts:[['','None'],['1/4','1/4'],['3/8','3/8'],['1/2','1/2']]},
+      {key:'length', label:'Length-pitch', mono:true, opts:[['','None'],['2-6','2-6'],['3-8','3-8'],['6','6']]},
+      {key:'extras', label:'Extras', toggles:[['allAround','Weld all around'],['field','Field weld']]},
+      {key:'tail', label:'Tail', mono:true, opts:[['','None'],['GMAW','GMAW'],['SMAW','SMAW'],['FCAW','FCAW'],['GTAW','GTAW']]}
+    ];
+    var html = top + '<div class="builder">';
+    rows.forEach(function(r){
+      html += '<div class="row"><span>'+r.label+'</span><div class="seg" data-key="'+r.key+'">';
+      if(r.toggles){
+        r.toggles.forEach(function(tg){ html += '<button type="button" class="chip" data-toggle="'+tg[0]+'" aria-pressed="false">'+tg[1]+'</button>'; });
+      } else {
+        r.opts.forEach(function(o){ html += '<button type="button" class="chip'+(r.mono?' mono':'')+'" data-v="'+esc(o[0])+'" aria-pressed="'+((r.key!=='type'&&r.key!=='side'&&o[0]==='')?'true':'false')+'">'+o[1]+'</button>'; });
+      }
+      html += '</div></div>';
+    });
+    html += '</div>';
+    st.innerHTML = html;
+    if(t.spec) st.querySelector('.spec').appendChild(document.createTextNode(t.spec));
+    function draw(){
+      st.querySelector('#live').innerHTML = svgWrap(symbolParts({type:state.type, side:state.side, size:state.size, length:state.length, allAround:state.allAround, field:state.field, tail:state.tail||false}), 'Your weld symbol');
+      $('check').hidden = false;
+      $('check').disabled = !(state.type && state.side);
+    }
+    st.querySelectorAll('.seg').forEach(function(seg){
+      var key = seg.getAttribute('data-key');
+      seg.querySelectorAll('.chip').forEach(function(c){
+        c.addEventListener('click', function(){
+          if(done) return;
+          if(c.dataset.toggle){
+            state[c.dataset.toggle] = !state[c.dataset.toggle];
+            c.setAttribute('aria-pressed', state[c.dataset.toggle] ? 'true' : 'false');
+          } else {
+            state[key] = c.dataset.v;
+            seg.querySelectorAll('.chip').forEach(function(x){ x.setAttribute('aria-pressed', x===c ? 'true':'false'); });
+          }
+          draw();
+        });
+      });
+    });
+    draw();
+    var NAMES = {type:'Weld type', side:'Side', size:'Size', length:'Length-pitch', allAround:'Weld all around', field:'Field weld', tail:'Tail'};
+    function nice(k,v){
+      if(k==='type'){ var f=TYPES.filter(function(x){return x[0]===v;})[0]; return f?f[1]:'none'; }
+      if(k==='side') return ({arrow:'arrow side',other:'other side',both:'both sides'})[v]||'none';
+      if(k==='allAround'||k==='field') return v?'yes':'no';
+      return v||'none';
+    }
+    checkFn = function(){
+      var tg = Object.assign({type:null, side:null, size:'', length:'', allAround:false, field:false, tail:''}, t.target);
+      var wrong = Object.keys(NAMES).filter(function(k){ return tg[k] !== state[k]; });
+      // mark rows
+      st.querySelectorAll('.seg').forEach(function(seg){
+        var key = seg.getAttribute('data-key');
+        seg.querySelectorAll('.chip').forEach(function(c){
+          c.disabled = true;
+          var k = c.dataset.toggle || key, v = c.dataset.toggle ? true : c.dataset.v;
+          var shouldOn = c.dataset.toggle ? !!tg[k] : (tg[k]||'') === (v||'');
+          var isOn = c.getAttribute('aria-pressed') === 'true';
+          if(shouldOn && isOn){ c.classList.add('right'); c.setAttribute('aria-pressed','false'); }
+          else if(isOn && !shouldOn){ c.classList.add('wrong'); c.setAttribute('aria-pressed','false'); }
+          else if(shouldOn && !isOn){ c.classList.add('right'); }
+        });
+      });
+      var extra = '';
+      if(wrong.length){
+        extra = '<ul>' + wrong.map(function(k){ return '<li>'+NAMES[k]+': should be '+esc(nice(k,tg[k]))+'</li>'; }).join('') + '</ul>';
+      }
+      finishTask(wrong.length === 0, extra);
+    };
+  }
+
+  // --- mcq
+  function renderMcq(t, st){
+    var html = t.sym ? '<div class="drawing">'+svgWrap(symbolParts(t.sym),'Weld symbol')+'</div>' : '';
+    html += '<ul class="opts"></ul>';
+    st.innerHTML = html;
+    var ul = st.querySelector('.opts');
+    shuffle(t.opts.map(function(_,n){return n;})).forEach(function(orig, n){
+      var li = document.createElement('li'), b = document.createElement('button');
+      b.type='button'; b.className='opt'; b.dataset.orig=orig;
+      b.innerHTML = '<span class="k">'+(n+1)+'</span><span></span>';
+      b.lastChild.textContent = t.opts[orig];
+      b.addEventListener('click', function(){
+        if(done) return;
+        var ok = +b.dataset.orig === t.a;
+        ul.querySelectorAll('button').forEach(function(x){ x.disabled = true; if(+x.dataset.orig === t.a) x.classList.add('right'); });
+        if(!ok) b.classList.add('wrong');
+        finishTask(ok);
+      });
+      li.appendChild(b); ul.appendChild(li);
+    });
   }
 
   function finish(){
     $('quiz').hidden = true; $('done').hidden = false;
-    var pct = Math.round(correct/order.length*100);
-    $('scoreBig').textContent = correct + ' / ' + order.length;
-    var d = new Date();
-    $('scoreOf').textContent = pct + '%  ·  Set 1  ·  ' + d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+    var pct = Math.round(correct/T.length*100);
+    $('scoreBig').textContent = correct + ' / ' + T.length;
+    $('scoreOf').textContent = pct + '%  ·  Set 1  ·  ' + new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
     var r = $('review');
     if(missed.length === 0){
-      r.innerHTML = '<h3>Perfect score.</h3><p>Every symbol read correctly.</p>';
+      r.innerHTML = '<h3>Perfect score.</h3><p>Every symbol read and built correctly.</p>';
     } else {
-      var topics = {};
-      missed.forEach(function(q){ topics[q.topic] = (topics[q.topic]||0) + 1; });
-      var html = '<h3>Review these</h3><ul>';
-      Object.keys(topics).forEach(function(t){ html += '<li></li>'; });
-      html += '</ul>';
-      r.innerHTML = html;
-      var lis = r.querySelectorAll('li'), k = 0;
-      Object.keys(topics).forEach(function(t){ lis[k++].textContent = t + ' (' + topics[t] + ' missed)'; });
+      var topics = {}, keys = [];
+      missed.forEach(function(t){ if(!topics[t.topic]){ topics[t.topic]=0; keys.push(t.topic); } topics[t.topic]++; });
+      r.innerHTML = '<h3>Review these</h3><ul>' + keys.map(function(k){ return '<li>'+esc(k)+' ('+topics[k]+' missed)</li>'; }).join('') + '</ul>';
     }
-    $('who').focus({preventScroll:true});
     window.scrollTo({top:0, behavior:'smooth'});
   }
 
   $('start').addEventListener('click', start);
   $('next').addEventListener('click', next);
+  $('check').addEventListener('click', function(){ if(checkFn && !done) checkFn(); });
   $('again').addEventListener('click', start);
   $('print').addEventListener('click', function(){ window.print(); });
-
-  // number keys 1-4 pick an answer, Enter goes next
   document.addEventListener('keydown', function(e){
-    if($('quiz').hidden) return;
+    if($('quiz').hidden || done) return;
     if(e.target && e.target.tagName === 'INPUT') return;
-    var n = parseInt(e.key, 10);
-    if(n >= 1 && n <= 4 && !answered){
-      var b = $('opts').querySelectorAll('button')[n-1]; if(b){ e.preventDefault(); choose(b); }
-    }
+    var n = parseInt(e.key, 10), opts = document.querySelectorAll('#stage .opt');
+    if(opts.length && n >= 1 && n <= opts.length){ e.preventDefault(); opts[n-1].click(); }
   });
 })();
 </script>
