@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Weld Symbols Practice</title>
-<meta name="description" content="Hands-on practice reading and building AWS weld symbols in the browser. Free, no login, nothing saved.">
+<title>Welding Classroom Practice</title>
+<meta name="description" content="Hands-on welding classroom practice in the browser: weld symbols, WPS sheets and print reading. Free, no login, nothing saved.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -104,6 +104,29 @@ h2{font:600 21px/1.35 var(--display);margin:0 0 6px}
 .btn:focus-visible{outline:3px solid var(--print);outline-offset:2px}
 
 .intro p{margin:0 0 12px}
+.sets{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 18px}
+.setbtn{text-align:left;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);padding:16px;cursor:pointer;font:inherit;color:var(--ink);display:grid;gap:6px}
+.setbtn:hover{border-color:var(--accent)}
+.setbtn:focus-visible{outline:3px solid var(--print);outline-offset:2px}
+.setbtn .tag{font:500 11px/1 var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+.setbtn b{font:600 18px/1.25 var(--display)}
+.setbtn span{color:var(--muted);font-size:14px}
+.wps{width:100%;border-collapse:collapse;font-size:14px;margin:0 0 16px;border:1.5px solid var(--ink)}
+.wps caption{text-align:left;font:600 13px/1.2 var(--mono);padding:0 0 6px;color:var(--ink)}
+.wps th,.wps td{border:1px solid #B9C3CC;padding:7px 10px;text-align:left;vertical-align:top}
+.wps th{width:38%;font:500 12px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.03em;color:var(--muted);background:#F6F8FA}
+.wps tr.pick{cursor:pointer}
+.wps tr.pick:hover td,.wps tr.pick:hover th{background:rgba(217,72,15,.08)}
+.wps tr.on td,.wps tr.on th{background:var(--good-soft)}
+.wps tr.off td,.wps tr.off th{background:var(--bad-soft)}
+.locked .wps tr.pick{pointer-events:none}
+.setup{border:1px dashed var(--muted);border-radius:8px;padding:12px 14px;margin:0 0 14px;background:#FFFDF7}
+.setup .cap{display:block;font:500 11px/1 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.chip.missed{border-color:var(--good);border-style:dashed}
+.numrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.numrow input{font:500 20px/1 var(--mono);width:140px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;color:var(--ink)}
+.numrow input:focus{outline:none;border-color:var(--print)}
+.numrow span{font:500 15px/1 var(--mono);color:var(--muted)}
 .intro ul{margin:0 0 18px;padding-left:20px;color:var(--muted)}
 .intro h2{font-size:26px;margin-bottom:12px}
 .score{display:flex;align-items:baseline;gap:14px;margin:4px 0 18px;flex-wrap:wrap}
@@ -123,6 +146,7 @@ footer a{color:inherit}
   .card{padding:18px}
   h2{font-size:18px}
   .pair{grid-template-columns:1fr}
+  .sets{grid-template-columns:1fr}
   .row{grid-template-columns:1fr;gap:6px}
   .fields{grid-template-columns:1fr}
   .score .big{font-size:46px}
@@ -136,19 +160,21 @@ footer a{color:inherit}
 </head>
 <body>
 <header>
-  <p class="brand">Weld Symbols <span>Practice</span></p>
-  <span class="meta">Set 1 &middot; AWS A2.4 basics</span>
+  <p class="brand">Welding Classroom <span>Practice</span></p>
+  <span class="meta" id="setMeta">Pick a set</span>
 </header>
 <main>
   <section class="card intro" id="intro">
-    <h2>Read the print. Build the symbol.</h2>
-    <p>13 hands-on tasks on weld symbols. You'll build symbols from joint drawings and written specs, tap the right spot on a symbol, place sizes and lengths where they belong, and answer a few WPS basics. Every task shows you why the answer is right.</p>
+    <h2>Pick a practice set.</h2>
+    <div class="sets">
+      <button class="setbtn" type="button" data-set="1"><span class="tag">Set 1</span><b>Weld symbols</b><span>13 hands-on tasks. Build symbols from joint drawings and written callouts, tap the right spot, place sizes and lengths.</span></button>
+      <button class="setbtn" type="button" data-set="2"><span class="tag">Set 2</span><b>WPS and print reading</b><span>11 tasks. Check a machine setup against a WPS, read dimensions, hidden lines, tolerances and the title block off a part print.</span></button>
+    </div>
     <ul>
-      <li>Takes about 10 to 15 minutes on a Chromebook.</li>
+      <li>Each set takes about 10 to 15 minutes on a Chromebook. Every task shows why the answer is right.</li>
       <li>No login. Nothing you enter is saved or sent anywhere.</li>
       <li>At the end you get a score card to print or screenshot for Google Classroom.</li>
     </ul>
-    <div class="actions"><button class="btn primary" id="start" type="button">Start</button></div>
   </section>
 
   <section class="card" id="quiz" hidden>
@@ -173,6 +199,7 @@ footer a{color:inherit}
     </div>
     <div class="review" id="review"></div>
     <div class="actions">
+      <button class="btn" id="sets" type="button">Other set</button>
       <button class="btn" id="again" type="button">Try again</button>
       <button class="btn primary" id="print" type="button">Print or save as PDF</button>
     </div>
@@ -273,7 +300,7 @@ footer a{color:inherit}
 
   // ---------- Tasks ----------
   // kinds: place (tap above/below), tap (tap a part), labels (place chips into slots), build (symbol builder), mcq
-  var T = [
+  var SET1 = [
     { kind:'place', topic:'Arrow side / other side',
       prompt:'The print calls for a fillet weld on the other side of the joint. Tap where the triangle goes.',
       answer:'above',
@@ -351,13 +378,153 @@ footer a{color:inherit}
       why:'For plate groove welds: 1G flat, 2G horizontal, 3G vertical, 4G overhead. Fillet welds use F instead (1F to 4F).' }
   ];
 
+
+  // ---------- Set 2: WPS and print reading ----------
+  function wpsSheet(pickable){
+    var rows = [
+      ['num','WPS No.','SHOP-GMAW-01, Rev. 0'],
+      ['process','Process','GMAW, short-circuit transfer'],
+      ['base','Base metal','A36 carbon steel, 1/8 in to 1/2 in thick'],
+      ['joint','Joint','Fillet weld, T-joint and lap joint'],
+      ['pos','Positions qualified','1F, 2F'],
+      ['filler','Filler metal','ER70S-6, 0.035 in diameter'],
+      ['gas','Shielding gas','75% Argon / 25% CO2, 30 to 40 CFH'],
+      ['amps','Current / polarity','150 to 190 A, DCEP'],
+      ['volts','Voltage','19 to 22 V'],
+      ['travel','Travel speed','10 to 14 in/min'],
+      ['heat','Preheat / interpass','No preheat required. Interpass 400 F max']
+    ];
+    var h = '<table class="wps"><caption>WELDING PROCEDURE SPECIFICATION (sample)</caption><tbody>';
+    rows.forEach(function(r){ h += '<tr'+(pickable?' class="pick" data-p="'+r[0]+'"':'')+'><th>'+r[1]+'</th><td>'+r[2]+'</td></tr>'; });
+    return h + '</tbody></table>';
+  }
+  function partPrint(){
+    var I = INK, s = '<svg viewBox="0 0 700 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Part print of a mounting plate" style="max-height:420px">';
+    s += '<g font-family="IBM Plex Mono,monospace" font-size="13" fill="'+I+'">';
+    s += '<text x="120" y="268" font-size="11" fill="#5D6772">TOP VIEW</text><text x="120" y="318" font-size="11" fill="#5D6772">FRONT VIEW</text>';
+    s += '</g><g stroke="'+I+'" fill="none" stroke-width="2.2">';
+    // top view plate and holes
+    s += '<rect x="120" y="40" width="300" height="200"/>';
+    s += '<circle cx="195" cy="140" r="12.5"/><circle cx="345" cy="140" r="12.5"/>';
+    s += '</g><g stroke="'+I+'" stroke-width="1" fill="none">';
+    // center marks
+    s += '<line x1="179" y1="140" x2="211" y2="140" stroke-dasharray="8 3 2 3"/><line x1="195" y1="124" x2="195" y2="156" stroke-dasharray="8 3 2 3"/>';
+    s += '<line x1="329" y1="140" x2="361" y2="140" stroke-dasharray="8 3 2 3"/><line x1="345" y1="124" x2="345" y2="156" stroke-dasharray="8 3 2 3"/>';
+    // overall length dim (top)
+    s += '<line x1="120" y1="36" x2="120" y2="14"/><line x1="420" y1="36" x2="420" y2="14"/><line x1="124" y1="20" x2="416" y2="20"/>';
+    // height dim (right)
+    s += '<line x1="424" y1="40" x2="452" y2="40"/><line x1="424" y1="240" x2="452" y2="240"/><line x1="446" y1="44" x2="446" y2="236"/>';
+    // hole locating dims (below top view)
+    s += '<line x1="120" y1="244" x2="120" y2="258"/><line x1="195" y1="156" x2="195" y2="258"/><line x1="124" y1="252" x2="191" y2="252"/>';
+    s += '<line x1="345" y1="156" x2="345" y2="258"/><line x1="420" y1="244" x2="420" y2="258"/><line x1="349" y1="252" x2="416" y2="252"/>';
+    // vertical hole location (left)
+    s += '<line x1="116" y1="140" x2="88" y2="140"/><line x1="116" y1="240" x2="88" y2="240"/><line x1="94" y1="144" x2="94" y2="236"/>';
+    // leader to hole
+    s += '<line x1="336" y1="131" x2="322" y2="104"/>';
+    s += '</g>';
+    // arrowheads
+    function ah(x,y,dir){ var d={l:[6,-3,6,3],r:[-6,-3,-6,3],u:[-3,6,3,6],d:[-3,-6,3,-6]}[dir]; return '<polygon points="'+x+','+y+' '+(x+d[0])+','+(y+d[1])+' '+(x+d[2])+','+(y+d[3])+'" fill="'+I+'"/>'; }
+    s += ah(120,20,'l')+ah(420,20,'r')+ah(446,40,'u')+ah(446,240,'d')+ah(120,252,'l')+ah(195,252,'r')+ah(345,252,'l')+ah(420,252,'r')+ah(94,140,'u')+ah(94,240,'d');
+    // front view
+    s += '<g stroke="'+I+'" fill="none" stroke-width="2.2"><rect x="120" y="282" width="300" height="14"/></g>';
+    s += '<g stroke="'+I+'" stroke-width="1.4" stroke-dasharray="4 3"><line x1="182.5" y1="282" x2="182.5" y2="296"/><line x1="207.5" y1="282" x2="207.5" y2="296"/><line x1="332.5" y1="282" x2="332.5" y2="296"/><line x1="357.5" y1="282" x2="357.5" y2="296"/></g>';
+    // dimension text
+    s += '<g font-family="IBM Plex Mono,monospace" font-size="14" font-weight="500" fill="'+I+'">';
+    s += '<rect x="246" y="10" width="48" height="18" fill="#FAFCFE"/><text x="270" y="25" text-anchor="middle">6.00</text>';
+    s += '<text x="456" y="145">4.00 &#177;.03</text>';
+    s += '<rect x="139" y="244" width="38" height="16" fill="#FAFCFE"/><text x="158" y="257" text-anchor="middle">1.50</text>';
+    s += '<rect x="363" y="244" width="38" height="16" fill="#FAFCFE"/><text x="382" y="257" text-anchor="middle">1.50</text>';
+    s += '<text x="54" y="194">2.00</text>';
+    s += '<text x="212" y="100">&#216;.50 THRU (2)</text>';
+    s += '</g>';
+    // title block
+    var tb = [['PART','MOUNTING PLATE',''],['MATL','A36 1/4 PL','material'],['QTY','4',''],['SCALE','1:4','scale'],['DWG','WS-102','']];
+    s += '<g font-family="IBM Plex Mono,monospace" font-size="11" fill="'+I+'"><rect x="555" y="190" width="140" height="130" fill="#fff" stroke="'+I+'" stroke-width="1.6"/>';
+    tb.forEach(function(r,k){ var y = 190 + k*26; if(k) s += '<line x1="555" y1="'+y+'" x2="695" y2="'+y+'" stroke="'+I+'" stroke-width="1"/>'; s += '<text x="561" y="'+(y+11)+'" font-size="9" fill="#5D6772">'+r[0]+'</text><text x="561" y="'+(y+23)+'" font-weight="500">'+r[1]+'</text>'; });
+    s += '</g>';
+    // hit regions
+    s += '<rect class="hit" data-p="len" x="236" y="4" width="70" height="30" rx="4"/>';
+    s += '<rect class="hit" data-p="height" x="450" y="126" width="98" height="28" rx="4"/>';
+    s += '<rect class="hit" data-p="loc" x="134" y="240" width="48" height="24" rx="4"/>';
+    s += '<rect class="hit" data-p="hole" x="206" y="84" width="122" height="24" rx="4"/>';
+    s += '<rect class="hit" data-p="center" x="178" y="122" width="34" height="36" rx="4"/>';
+    s += '<rect class="hit" data-p="hidden" x="172" y="276" width="196" height="26" rx="4"/>';
+    s += '<rect class="hit" data-p="vis" x="380" y="276" width="44" height="26" rx="4"/>';
+    tb.forEach(function(r,k){ s += '<rect class="hit" data-p="'+(r[2]||('tb'+k))+'" x="557" y="'+(192+k*26)+'" width="136" height="23" rx="3"/>'; });
+    return s + '</svg>';
+  }
+
+  var SET2 = [
+    { kind:'pick', topic:'Read the WPS',
+      prompt:'Before you strike an arc, check your amperage. Tap the line on the WPS that tells you the range.',
+      html:function(){ return wpsSheet(true); }, answer:'amps',
+      why:'Current and polarity are listed together: 150 to 190 A on DCEP. Your machine has to stay inside that range for the weld to meet the procedure.' },
+
+    { kind:'multi', topic:'Check the setup',
+      prompt:'Here is how a student set up the machine for this WPS. Tap every setting that is outside the WPS, then Check.',
+      html:function(){ return wpsSheet(false) + '<div class="setup"><span class="cap">Student machine setup</span>2F fillet on 3/8 in A36</div>'; },
+      opts:['Wire: ER70S-6, 0.035','Amps: 175','Volts: 24','Gas: 75/25 at 25 CFH','Travel: 12 in/min','Polarity: DCEP'],
+      correct:[2,3],
+      why:'24 V is over the 19 to 22 V range, and 25 CFH is under the 30 to 40 CFH gas flow. Everything else is inside the WPS.' },
+
+    { kind:'mcq', topic:'Read the WPS',
+      prompt:'A student wants to run this same fillet weld overhead (4F). Can they use this WPS?',
+      html:function(){ return wpsSheet(false); },
+      opts:['No. It only qualifies 1F and 2F','Yes. Any position works with GMAW','Yes, if they turn the amps down','Only if a CWI watches them'], a:0,
+      why:'A WPS only covers the positions it lists. This one qualifies 1F (flat) and 2F (horizontal), so overhead work needs a different procedure.' },
+
+    { kind:'pick', topic:'Read the WPS',
+      prompt:'You need to load the right wire. Tap the line that tells you which one.',
+      html:function(){ return wpsSheet(true); }, answer:'filler',
+      why:'Filler metal is ER70S-6 at 0.035 in. ER means electrode or rod, 70 is 70,000 psi minimum tensile strength, S is solid wire, and 6 is the chemistry (extra deoxidizers for mill scale).' },
+
+    { kind:'mcq', topic:'Read the WPS',
+      prompt:'The WPS says DCEP. What does that mean?',
+      opts:['Direct current, electrode positive','Direct current, electrode negative','Alternating current','Duty cycle at end of pass'], a:0,
+      why:'DCEP is direct current with the electrode (gun) positive, also called reverse polarity. Solid-wire GMAW runs on DCEP.' },
+
+    { kind:'pick', topic:'Read the print',
+      prompt:'Tap the overall length of the plate.',
+      html:function(){ return '<div class="drawing">'+partPrint()+'</div>'; }, answer:'len',
+      why:'The 6.00 dimension spans the full plate from end to end. Overall dimensions usually sit outside the smaller ones.' },
+
+    { kind:'pick', topic:'Read the print',
+      prompt:'Tap where the print shows a hidden line.',
+      html:function(){ return '<div class="drawing">'+partPrint()+'</div>'; }, answer:'hidden',
+      why:'Dashed lines are hidden lines: edges you cannot see from that view. In the front view they show the two holes running through the plate.' },
+
+    { kind:'number', topic:'Read the print',
+      prompt:'Each hole is 1.50 in from its end of the 6.00 in plate. How far apart are the hole centers?',
+      html:function(){ return '<div class="drawing">'+partPrint()+'</div>'; }, answer:3, tol:0.001, unit:'in',
+      why:'6.00 minus 1.50 minus 1.50 leaves 3.00 in between the hole centers. Prints often leave a dimension out so you have to work it out like this.' },
+
+    { kind:'multi', topic:'Tolerances',
+      prompt:'The plate height is 4.00 ±.03. Tap every measured part that passes, then Check.',
+      opts:['3.96','3.98','4.02','4.03','4.04'], correct:[1,2,3],
+      why:'Plus or minus .03 means anything from 3.97 to 4.03 passes, including the limits. 3.96 is too short and 4.04 is too long.' },
+
+    { kind:'pick', topic:'Title block',
+      prompt:'What is this part made of? Tap where the print tells you.',
+      html:function(){ return '<div class="drawing">'+partPrint()+'</div>'; }, answer:'material',
+      why:'Material is in the title block: MATL A36 1/4 PL, which is 1/4 in A36 steel plate. The title block also gives part name, quantity, scale and drawing number.' },
+
+    { kind:'mcq', topic:'Read the print',
+      prompt:'Next to a weld symbol on a print you see TYP. What does that mean?',
+      opts:['The same weld applies to every similar joint on the drawing','Use the typical amperage','The weld is optional','Tack weld only'], a:0,
+      why:'TYP means typical. The callout is drawn once and applies to every joint like it, so the print does not repeat the same symbol over and over.' }
+  ];
+
   // ---------- Flow ----------
   var $ = function(id){return document.getElementById(id);};
-  var i, correct, missed, done, checkFn;
+  var i, correct, missed, done, checkFn, T = SET1, setName = 'Set 1', setId = 1;
+  var SETS = {1:{tasks:SET1, name:'Set 1', title:'Weld symbols'}, 2:{tasks:SET2, name:'Set 2', title:'WPS and print reading'}};
 
   function shuffle(a){ for(var k=a.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1)); var t=a[k]; a[k]=a[j]; a[j]=t;} return a; }
 
-  function start(){
+  function start(id){
+    if(id){ setId = id; }
+    T = SETS[setId].tasks; setName = SETS[setId].name;
+    $('setMeta').textContent = SETS[setId].name + ' \u00b7 ' + SETS[setId].title;
     i = 0; correct = 0; missed = [];
     $('intro').hidden = true; $('done').hidden = true; $('quiz').hidden = false;
     show();
@@ -374,7 +541,7 @@ footer a{color:inherit}
     $('feedback').hidden = true; $('next').hidden = true; $('check').hidden = true; $('check').disabled = false;
     $('next').textContent = (i === T.length-1) ? 'See score card' : 'Next';
     var st = $('stage'); st.innerHTML = '';
-    ({place:renderPlace, tap:renderTap, labels:renderLabels, build:renderBuild, mcq:renderMcq})[t.kind](t, st);
+    ({place:renderPlace, tap:renderTap, labels:renderLabels, build:renderBuild, mcq:renderMcq, pick:renderPick, multi:renderMulti, number:renderNumber})[t.kind](t, st);
   }
 
   function finishTask(ok, extraHtml){
@@ -585,9 +752,61 @@ footer a{color:inherit}
     };
   }
 
+  // --- pick: tap one element in custom html (WPS rows or print regions)
+  function renderPick(t, st){
+    st.innerHTML = t.html();
+    st.querySelectorAll('[data-p]').forEach(function(el){
+      el.addEventListener('click', function(){
+        if(done) return;
+        var ok = el.getAttribute('data-p') === t.answer;
+        el.classList.add(ok ? 'on' : 'off');
+        if(!ok){ var r = st.querySelector('[data-p="'+t.answer+'"]'); if(r) r.classList.add('on'); }
+        finishTask(ok);
+      });
+    });
+  }
+
+  // --- multi: select all that apply
+  function renderMulti(t, st){
+    st.innerHTML = (t.html ? t.html() : '') + '<div class="seg" id="mseg"></div>';
+    var seg = st.querySelector('#mseg'), picked = {};
+    t.opts.forEach(function(o, n){
+      var b = document.createElement('button'); b.type='button'; b.className='chip mono'; b.textContent=o; b.setAttribute('aria-pressed','false');
+      b.addEventListener('click', function(){ if(done) return; picked[n] = !picked[n]; b.setAttribute('aria-pressed', picked[n]?'true':'false'); $('check').disabled = !Object.keys(picked).some(function(k){return picked[k];}); });
+      seg.appendChild(b);
+    });
+    $('check').hidden = false; $('check').disabled = true;
+    checkFn = function(){
+      var allOk = true;
+      seg.querySelectorAll('.chip').forEach(function(b, n){
+        var should = t.correct.indexOf(n) > -1, is = !!picked[n];
+        b.disabled = true; b.setAttribute('aria-pressed','false');
+        if(should && is) b.classList.add('right');
+        else if(is && !should){ b.classList.add('wrong'); allOk = false; }
+        else if(should && !is){ b.classList.add('missed'); allOk = false; }
+      });
+      finishTask(allOk);
+    };
+  }
+
+  // --- number: type an answer
+  function renderNumber(t, st){
+    st.innerHTML = (t.html ? t.html() : '') + '<div class="numrow"><input id="numIn" inputmode="decimal" autocomplete="off" aria-label="Your answer"><span>'+(t.unit||'')+'</span></div>';
+    var inp = st.querySelector('#numIn');
+    $('check').hidden = false; $('check').disabled = true;
+    inp.addEventListener('input', function(){ $('check').disabled = inp.value.trim() === ''; });
+    inp.addEventListener('keydown', function(e){ if(e.key === 'Enter' && !$('check').disabled && !done){ e.preventDefault(); checkFn(); } });
+    checkFn = function(){
+      var v = parseFloat(inp.value.replace(/[^0-9.\-]/g,''));
+      var ok = !isNaN(v) && Math.abs(v - t.answer) <= (t.tol||0);
+      inp.disabled = true; inp.style.borderColor = ok ? 'var(--good)' : 'var(--bad)';
+      finishTask(ok, ok ? '' : '<p style="margin:4px 0">Answer: '+t.answer.toFixed(2)+' '+(t.unit||'')+'</p>');
+    };
+  }
+
   // --- mcq
   function renderMcq(t, st){
-    var html = t.sym ? '<div class="drawing">'+svgWrap(symbolParts(t.sym),'Weld symbol')+'</div>' : '';
+    var html = t.sym ? '<div class="drawing">'+svgWrap(symbolParts(t.sym),'Weld symbol')+'</div>' : (t.html ? t.html() : '');
     html += '<ul class="opts"></ul>';
     st.innerHTML = html;
     var ul = st.querySelector('.opts');
@@ -611,10 +830,10 @@ footer a{color:inherit}
     $('quiz').hidden = true; $('done').hidden = false;
     var pct = Math.round(correct/T.length*100);
     $('scoreBig').textContent = correct + ' / ' + T.length;
-    $('scoreOf').textContent = pct + '%  ·  Set 1  ·  ' + new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+    $('scoreOf').textContent = pct + '%  ·  ' + setName + ' (' + SETS[setId].title + ')  ·  ' + new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
     var r = $('review');
     if(missed.length === 0){
-      r.innerHTML = '<h3>Perfect score.</h3><p>Every symbol read and built correctly.</p>';
+      r.innerHTML = '<h3>Perfect score.</h3><p>Every task right.</p>';
     } else {
       var topics = {}, keys = [];
       missed.forEach(function(t){ if(!topics[t.topic]){ topics[t.topic]=0; keys.push(t.topic); } topics[t.topic]++; });
@@ -623,10 +842,11 @@ footer a{color:inherit}
     window.scrollTo({top:0, behavior:'smooth'});
   }
 
-  $('start').addEventListener('click', start);
+  document.querySelectorAll('.setbtn').forEach(function(b){ b.addEventListener('click', function(){ start(+b.getAttribute('data-set')); }); });
+  $('sets').addEventListener('click', function(){ $('done').hidden = true; $('intro').hidden = false; $('setMeta').textContent = 'Pick a set'; window.scrollTo({top:0}); });
   $('next').addEventListener('click', next);
   $('check').addEventListener('click', function(){ if(checkFn && !done) checkFn(); });
-  $('again').addEventListener('click', start);
+  $('again').addEventListener('click', function(){ start(); });
   $('print').addEventListener('click', function(){ window.print(); });
   document.addEventListener('keydown', function(e){
     if($('quiz').hidden || done) return;
