@@ -104,7 +104,7 @@ h2{font:600 21px/1.35 var(--display);margin:0 0 6px}
 .btn:focus-visible{outline:3px solid var(--print);outline-offset:2px}
 
 .intro p{margin:0 0 12px}
-.sets{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 18px}
+.sets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
 .setbtn{text-align:left;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);padding:16px;cursor:pointer;font:inherit;color:var(--ink);display:grid;gap:6px}
 .setbtn:hover{border-color:var(--accent)}
 .setbtn:focus-visible{outline:3px solid var(--print);outline-offset:2px}
@@ -123,6 +123,18 @@ h2{font:600 21px/1.35 var(--display);margin:0 0 6px}
 .setup{border:1px dashed var(--muted);border-radius:8px;padding:12px 14px;margin:0 0 14px;background:#FFFDF7}
 .setup .cap{display:block;font:500 11px/1 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
 .chip.missed{border-color:var(--good);border-style:dashed}
+.rig{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin:4px 0 0}
+.rig label{display:grid;gap:5px;font:500 12px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.rig select,.rig input{font:500 16px/1.2 var(--mono);color:var(--ink);padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--paper);width:100%;min-width:0;text-transform:none;letter-spacing:0}
+.rig .u{display:flex;align-items:center;gap:8px}.rig .u span{font:500 13px/1 var(--mono);color:var(--muted);text-transform:none}
+.rig select:focus,.rig input:focus{outline:none;border-color:var(--print)}
+.rig .ok select,.rig .ok input{border-color:var(--good);background:var(--good-soft)}
+.rig .bad select,.rig .bad input{border-color:var(--bad);background:var(--bad-soft)}
+.rig small{font:500 12px/1.3 var(--body);color:var(--bad);text-transform:none;letter-spacing:0}
+.job{border:1.5px solid var(--ink);border-radius:6px;padding:10px 14px;margin:0 0 14px;background:#fff;font-size:15px}
+.job .cap{display:block;font:600 11px/1 var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.wpsrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.wpsrow .wps{margin:0;font-size:12.5px}.wpsrow .wps th,.wpsrow .wps td{padding:5px 7px}
 .numrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .numrow input{font:500 20px/1 var(--mono);width:140px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;color:var(--ink)}
 .numrow input:focus{outline:none;border-color:var(--print)}
@@ -147,6 +159,8 @@ footer a{color:inherit}
   h2{font-size:18px}
   .pair{grid-template-columns:1fr}
   .sets{grid-template-columns:1fr}
+  .rig{grid-template-columns:1fr}
+  .wpsrow{grid-template-columns:1fr}
   .row{grid-template-columns:1fr;gap:6px}
   .fields{grid-template-columns:1fr}
   .score .big{font-size:46px}
@@ -169,6 +183,7 @@ footer a{color:inherit}
     <div class="sets">
       <button class="setbtn" type="button" data-set="1"><span class="tag">Set 1</span><b>Weld symbols</b><span>13 hands-on tasks. Build symbols from joint drawings and written callouts, tap the right spot, place sizes and lengths.</span></button>
       <button class="setbtn" type="button" data-set="2"><span class="tag">Set 2</span><b>WPS and print reading</b><span>11 tasks. Check a machine setup against a WPS, read dimensions, hidden lines, tolerances and the title block off a part print.</span></button>
+      <button class="setbtn" type="button" data-set="3"><span class="tag">Set 3</span><b>Set up from the WPS</b><span>10 tasks. Read three procedures (GMAW, SMAW, FCAW), set the machine for a job ticket, and catch jobs the WPS doesn't cover.</span></button>
     </div>
     <ul>
       <li>Each set takes about 10 to 15 minutes on a Chromebook. Every task shows why the answer is right.</li>
@@ -514,10 +529,133 @@ footer a{color:inherit}
       why:'TYP means typical. The callout is drawn once and applies to every joint like it, so the print does not repeat the same symbol over and over.' }
   ];
 
+  // ---------- Set 3: set up from the WPS ----------
+  var WPS = {
+    gmaw: {no:'SHOP-GMAW-01, Rev. 0', rows:[
+      ['process','Process','GMAW, short-circuit transfer'],
+      ['base','Base metal','A36 carbon steel, 1/8 in to 1/2 in thick'],
+      ['joint','Joint','Fillet weld, T-joint and lap joint'],
+      ['pos','Positions qualified','1F, 2F'],
+      ['filler','Filler metal','ER70S-6, 0.035 in diameter'],
+      ['gas','Shielding gas','75% Argon / 25% CO2, 30 to 40 CFH'],
+      ['amps','Current / polarity','150 to 190 A, DCEP'],
+      ['volts','Voltage','19 to 22 V'],
+      ['ctwd','Contact tip to work','3/8 to 1/2 in'],
+      ['heat','Preheat / interpass','No preheat required. Interpass 400 F max']]},
+    smaw: {no:'SHOP-SMAW-02, Rev. 1', rows:[
+      ['process','Process','SMAW'],
+      ['base','Base metal','A36 carbon steel, 3/16 in to 3/4 in thick'],
+      ['joint','Joint','Fillet weld, T-joint, lap and corner'],
+      ['pos','Positions qualified','1F, 2F, 3F (vertical up), 4F'],
+      ['filler','Electrode','E7018, 1/8 in diameter'],
+      ['amps','Current / polarity','105 to 135 A, DCEP'],
+      ['store','Electrode storage','Keep in rod oven at 250 F min once the can is opened. Rods out of the oven over 4 hours get scrapped.'],
+      ['clean','Cleaning','Grind to bright metal. Remove all slag between passes.'],
+      ['heat','Preheat / interpass','50 F min preheat. Interpass 450 F max']]},
+    fcaw: {no:'SHOP-FCAW-03, Rev. 0', rows:[
+      ['process','Process','FCAW-G (gas shielded flux core)'],
+      ['base','Base metal','A36 carbon steel, 1/4 in to 1 in thick'],
+      ['joint','Joint','Fillet weld, T-joint and lap joint'],
+      ['pos','Positions qualified','1F, 2F, 3F (vertical up)'],
+      ['filler','Filler metal','E71T-1C, 0.045 in diameter'],
+      ['gas','Shielding gas','100% CO2, 35 to 45 CFH'],
+      ['amps','Current / polarity','180 to 240 A, DCEP'],
+      ['volts','Voltage','24 to 28 V'],
+      ['ctwd','Contact tip to work','3/4 to 1 in'],
+      ['heat','Preheat / interpass','No preheat required. Interpass 500 F max']]}
+  };
+  function wpsTable(id, pickable, compact){
+    var w = WPS[id];
+    var h = '<table class="wps"><caption>WPS '+w.no+'</caption><tbody>';
+    w.rows.forEach(function(r){
+      if(compact && ['joint','store','clean','heat','ctwd'].indexOf(r[0])>-1) return;
+      h += '<tr'+(pickable?' class="pick" data-p="'+r[0]+'"':'')+'><th>'+r[1]+'</th><td>'+r[2]+'</td></tr>';
+    });
+    return h + '</tbody></table>';
+  }
+  function job(text){ return '<div class="job"><span class="cap">Job ticket</span>'+text+'</div>'; }
+  function range(lo,hi){ return function(v){ var n=parseFloat(v); return !isNaN(n) && n>=lo && n<=hi; }; }
+
+  var SET3 = [
+    { kind:'setup', topic:'Set up: GMAW',
+      prompt:'Set the machine for this job using the WPS. Every setting has to fall inside the procedure.',
+      html:function(){ return job('2F fillet, T-joint, 1/4 in A36 plate. Use WPS SHOP-GMAW-01.') + wpsTable('gmaw'); },
+      fields:[
+        {label:'Wire', type:'select', opts:['ER70S-6, 0.030','ER70S-6, 0.035','ER70S-6, 0.045','E71T-1C, 0.045'], ok:'ER70S-6, 0.035', want:'ER70S-6, 0.035'},
+        {label:'Gas', type:'select', opts:['100% CO2','75% Ar / 25% CO2','100% Argon'], ok:'75% Ar / 25% CO2', want:'75/25'},
+        {label:'Gas flow', type:'number', unit:'CFH', test:range(30,40), want:'30 to 40 CFH'},
+        {label:'Amperage', type:'number', unit:'A', test:range(150,190), want:'150 to 190 A'},
+        {label:'Voltage', type:'number', unit:'V', test:range(19,22), want:'19 to 22 V'},
+        {label:'Polarity', type:'select', opts:['DCEP','DCEN','AC'], ok:'DCEP', want:'DCEP'}],
+      why:'Everything comes straight off the WPS: ER70S-6 at 0.035, 75/25 at 30 to 40 CFH, 150 to 190 A, 19 to 22 V, DCEP. Any value inside the range is fine. Outside it, the weld no longer meets the procedure even if it looks good.' },
+
+    { kind:'mcq', topic:'Is it covered?',
+      prompt:'Your next ticket is a 2F fillet on 3/4 in A36 and says to use SHOP-GMAW-01. What do you do?',
+      html:function(){ return job('2F fillet, T-joint, 3/4 in A36 plate. Use WPS SHOP-GMAW-01.') + wpsTable('gmaw', false, true); },
+      opts:['Stop and ask for a procedure that covers 3/4 in','Weld it, just turn the amps to the top of the range','Weld it, thickness only matters for groove welds','Make extra passes and keep going'], a:0,
+      why:'SHOP-GMAW-01 only covers 1/8 to 1/2 in. On 3/4 in plate, short-circuit GMAW is likely to leave cold lap, so the job needs a different WPS (SMAW-02 or FCAW-03 would cover that thickness). When the ticket and the WPS disagree, you ask before you weld.' },
+
+    { kind:'pick', topic:'Read the WPS',
+      prompt:'You just opened a new can of E7018. Tap the line that says what to do with the rods.',
+      html:function(){ return wpsTable('smaw', true); }, answer:'store',
+      why:'Electrode storage: once the can is open, E7018 lives in a rod oven at 250 F or hotter, and rods left out more than 4 hours get scrapped.' },
+
+    { kind:'mcq', topic:'Why it matters',
+      prompt:'Why does the WPS make you keep E7018 in a rod oven?',
+      opts:['The flux soaks up moisture, which puts hydrogen in the weld and can cause cracking','Warm rods strike an arc more easily','It keeps the rods from rusting through','It is only a rule for pipe welding'], a:0,
+      why:'E7018 is a low-hydrogen rod. If the flux picks up moisture from the air, that water breaks down in the arc and hydrogen gets into the weld, which can cause cracking hours later. That is why the storage line is part of the procedure.' },
+
+    { kind:'setup', topic:'Set up: SMAW',
+      prompt:'Set up the stick machine for this job using the WPS.',
+      html:function(){ return job('3F (vertical up) fillet, T-joint, 3/8 in A36. Use WPS SHOP-SMAW-02.') + wpsTable('smaw'); },
+      fields:[
+        {label:'Electrode', type:'select', opts:['E6010, 1/8','E6013, 1/8','E7018, 1/8','E7018, 5/32'], ok:'E7018, 1/8', want:'E7018, 1/8'},
+        {label:'Amperage', type:'number', unit:'A', test:range(105,135), want:'105 to 135 A'},
+        {label:'Polarity', type:'select', opts:['DCEP','DCEN','AC'], ok:'DCEP', want:'DCEP'},
+        {label:'Rods from', type:'select', opts:['Rod oven','Open can on the bench','Toolbox drawer'], ok:'Rod oven', want:'the rod oven'}],
+      why:'E7018 at 1/8 in, 105 to 135 A, DCEP, rods pulled from the oven. Many welders run vertical-up toward the low end of the range for puddle control, but anything inside 105 to 135 A meets the WPS.' },
+
+    { kind:'multi', topic:'Check the setup',
+      prompt:'A student is about to weld a 4F (overhead) fillet on 1/2 in A36 with SHOP-SMAW-02. Tap every problem, then Check.',
+      html:function(){ return wpsTable('smaw', false) + '<div class="setup"><span class="cap">What you see at the booth</span>4F fillet on 1/2 in A36, shop is about 60 F</div>'; },
+      opts:['E7018 1/8 rods left on the bench since yesterday','Machine set to 120 A','Polarity set to DCEN','Slag left on the root pass before the cap','Position 4F'],
+      correct:[0,2,3],
+      why:'Rods out overnight break the 4 hour storage rule, DCEN is the wrong polarity, and the WPS says remove all slag between passes. 120 A is inside 105 to 135 A, and 4F is listed on this WPS.' },
+
+    { kind:'pick', topic:'Read the WPS',
+      prompt:'Flux core needs more wire sticking out than short-circuit MIG. Tap the line that tells you how far.',
+      html:function(){ return wpsTable('fcaw', true); }, answer:'ctwd',
+      why:'Contact tip to work distance (CTWD) is 3/4 to 1 in on this FCAW procedure. Short-circuit GMAW-01 calls for 3/8 to 1/2 in. Holding the gun too close on flux core can cause porosity and a ropey bead.' },
+
+    { kind:'setup', topic:'Set up: FCAW',
+      prompt:'Set up for this flux core job using the WPS.',
+      html:function(){ return job('2F fillet, lap joint, 5/8 in A36. Use WPS SHOP-FCAW-03.') + wpsTable('fcaw'); },
+      fields:[
+        {label:'Wire', type:'select', opts:['ER70S-6, 0.045','E71T-1C, 0.045','E71T-11, 0.035','E71T-1C, 0.052'], ok:'E71T-1C, 0.045', want:'E71T-1C, 0.045'},
+        {label:'Gas', type:'select', opts:['100% CO2','75% Ar / 25% CO2','None (self-shielded)'], ok:'100% CO2', want:'100% CO2'},
+        {label:'Gas flow', type:'number', unit:'CFH', test:range(35,45), want:'35 to 45 CFH'},
+        {label:'Amperage', type:'number', unit:'A', test:range(180,240), want:'180 to 240 A'},
+        {label:'Voltage', type:'number', unit:'V', test:range(24,28), want:'24 to 28 V'},
+        {label:'Stickout (CTWD)', type:'number', unit:'in', test:range(0.75,1), want:'0.75 to 1 in'}],
+      why:'E71T-1C at 0.045 with 100% CO2 at 35 to 45 CFH, 180 to 240 A, 24 to 28 V, and 3/4 to 1 in stickout. The C in E71T-1C stands for CO2 shielding, which is how the wire and gas on this WPS line up.' },
+
+    { kind:'mcq', topic:'Pick the procedure',
+      prompt:'The ticket is a 4F (overhead) fillet on 3/8 in A36. Which WPS covers it?',
+      html:function(){ return '<div class="wpsrow">'+wpsTable('gmaw',false,true)+wpsTable('smaw',false,true)+wpsTable('fcaw',false,true)+'</div>'; },
+      opts:['SHOP-SMAW-02 only','SHOP-FCAW-03 only','SHOP-GMAW-01 or SHOP-FCAW-03','Any of the three'], a:0,
+      why:'Check thickness and position on each one. 3/8 in fits all three, but only SMAW-02 lists 4F. GMAW-01 stops at 2F and FCAW-03 stops at 3F.' },
+
+    { kind:'mcq', topic:'Interpass',
+      prompt:'You are on a multi-pass fillet with SHOP-SMAW-02. A temp stick shows the joint at 500 F before your next pass. What do you do?',
+      html:function(){ return wpsTable('smaw', false); },
+      opts:['Let it cool below 450 F, then run the next pass','Run the pass now and go faster','Turn the amps down 20 A and keep going','Nothing, interpass only matters for preheat'], a:0,
+      why:'Interpass max is 450 F. Welding on a joint that is too hot can hurt the weld’s strength and toughness, so you wait until it is back under the limit before the next pass.' }
+  ];
+
   // ---------- Flow ----------
   var $ = function(id){return document.getElementById(id);};
   var i, correct, missed, done, checkFn, T = SET1, setName = 'Set 1', setId = 1;
-  var SETS = {1:{tasks:SET1, name:'Set 1', title:'Weld symbols'}, 2:{tasks:SET2, name:'Set 2', title:'WPS and print reading'}};
+  var SETS = {1:{tasks:SET1, name:'Set 1', title:'Weld symbols'}, 2:{tasks:SET2, name:'Set 2', title:'WPS and print reading'}, 3:{tasks:SET3, name:'Set 3', title:'Set up from the WPS'}};
 
   function shuffle(a){ for(var k=a.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1)); var t=a[k]; a[k]=a[j]; a[j]=t;} return a; }
 
@@ -541,7 +679,7 @@ footer a{color:inherit}
     $('feedback').hidden = true; $('next').hidden = true; $('check').hidden = true; $('check').disabled = false;
     $('next').textContent = (i === T.length-1) ? 'See score card' : 'Next';
     var st = $('stage'); st.innerHTML = '';
-    ({place:renderPlace, tap:renderTap, labels:renderLabels, build:renderBuild, mcq:renderMcq, pick:renderPick, multi:renderMulti, number:renderNumber})[t.kind](t, st);
+    ({place:renderPlace, tap:renderTap, labels:renderLabels, build:renderBuild, mcq:renderMcq, pick:renderPick, multi:renderMulti, number:renderNumber, setup:renderSetup})[t.kind](t, st);
   }
 
   function finishTask(ok, extraHtml){
@@ -801,6 +939,35 @@ footer a{color:inherit}
       var ok = !isNaN(v) && Math.abs(v - t.answer) <= (t.tol||0);
       inp.disabled = true; inp.style.borderColor = ok ? 'var(--good)' : 'var(--bad)';
       finishTask(ok, ok ? '' : '<p style="margin:4px 0">Answer: '+t.answer.toFixed(2)+' '+(t.unit||'')+'</p>');
+    };
+  }
+
+  // --- setup: set every machine value from the WPS
+  function renderSetup(t, st){
+    var h = t.html() + '<div class="rig">';
+    t.fields.forEach(function(f, n){
+      h += '<label data-f="'+n+'">'+f.label;
+      if(f.type === 'select'){
+        h += '<select><option value="">Choose…</option>' + f.opts.map(function(o){ return '<option>'+o+'</option>'; }).join('') + '</select>';
+      } else {
+        h += '<span class="u"><input inputmode="decimal" autocomplete="off"><span>'+f.unit+'</span></span>';
+      }
+      h += '</label>';
+    });
+    st.innerHTML = h + '</div>';
+    var ctrls = [].slice.call(st.querySelectorAll('.rig select, .rig input'));
+    function ready(){ $('check').disabled = ctrls.some(function(c){ return c.value.trim() === ''; }); }
+    ctrls.forEach(function(c){ c.addEventListener('input', ready); c.addEventListener('change', ready); });
+    $('check').hidden = false; $('check').disabled = true;
+    checkFn = function(){
+      var all = true;
+      st.querySelectorAll('.rig label').forEach(function(l){
+        var f = t.fields[+l.getAttribute('data-f')], c = l.querySelector('select,input'), v = c.value.trim();
+        var ok = f.type === 'select' ? v === f.ok : f.test(v.replace(/[^0-9.\-]/g,''));
+        l.classList.add(ok ? 'ok' : 'bad'); c.disabled = true;
+        if(!ok){ all = false; var m = document.createElement('small'); m.textContent = 'WPS: ' + f.want; l.appendChild(m); }
+      });
+      finishTask(all);
     };
   }
 
