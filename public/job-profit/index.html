@@ -126,6 +126,14 @@ footer a{color:inherit}
   .data-row{grid-template-columns:1fr}
   .card{padding:16px}
 }
+#manual{margin-top:16px;border-top:1px solid #DDE3E8;padding-top:14px}
+.mhint{margin:0 0 10px;color:#5D6772;font-size:14px}
+.mrow{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(0,1fr));gap:8px;align-items:center;margin-bottom:8px}
+.mrow > *{min-width:0}
+.mhead span{font-size:12px;color:#5D6772;text-transform:uppercase;letter-spacing:.04em}
+.mrow input{width:100%;padding:8px 9px;border:1.5px solid #C9D2DA;border-radius:8px;font:inherit;font-size:15px}
+.mrow b{font-weight:600;font-size:14.5px}
+@media (max-width:640px){.mrow{grid-template-columns:repeat(4,minmax(0,1fr))}.mrow b{grid-column:1/-1}.mhead span:first-child{display:none}}
 </style>
 </head>
 <body>
@@ -156,7 +164,16 @@ footer a{color:inherit}
         <li>Email CSV &rarr; all columns</li>
       </ol>
       <p style="margin:10px 0 0">No file handy? <button class="linkbtn" id="sample" type="button">Try it with a sample 4-truck shop</button></p>
+      <p style="margin:6px 0 0">Not on Jobber? <button class="linkbtn" id="manualBtn" type="button">Type in your own numbers</button></p>
     </div>
+  </div>
+  <div id="manual" hidden>
+    <p class="mhint">Rough averages are fine. Leave a row blank if you don't do that work.</p>
+    <div class="mtable" role="table">
+      <div class="mrow mhead" role="row"><span>Job type</span><span>Jobs / month</span><span>Avg price ($)</span><span>Hours on site</span><span>Parts ($)</span></div>
+      <div id="mrows"></div>
+    </div>
+    <button class="btn" id="manualGo" type="button">Run these numbers</button>
   </div>
 </section>
 
@@ -209,7 +226,7 @@ footer a{color:inherit}
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
-  var jobs = null, groupMode = 'type', source = '';
+  var jobs = null, groupMode = 'type', source = '', manualMode = false;
 
   // ---------- Job type from title ----------
   var TYPES = [
@@ -368,13 +385,13 @@ footer a{color:inherit}
     var h = '<div class="kpis">';
     h += '<div class="kpi"><div class="l">Jobs analyzed</div><div class="v">'+paid+'</div><div class="s">'+fmt(rev)+' revenue</div></div>';
     h += '<div class="kpi'+(lost?' bad':'')+'"><div class="l">Jobs that lost money</div><div class="v">'+lost+'</div><div class="s">'+fmt(lostAmt)+' total</div></div>';
-    h += '<div class="kpi"><div class="l">Profit Jobber shows</div><div class="v">'+fmt(jobberP)+'</div><div class="s">'+pct(jobberP/rev)+' of revenue</div></div>';
+    h += '<div class="kpi"><div class="l">'+(manualMode?'Profit before drive and overhead':'Profit Jobber shows')+'</div><div class="v">'+fmt(jobberP)+'</div><div class="s">'+pct(jobberP/rev)+' of revenue</div></div>';
     h += '<div class="kpi warn"><div class="l">Real profit</div><div class="v">'+fmt(trueP)+'</div><div class="s">'+pct(trueP/rev)+' after drive, truck, overhead</div></div>';
     h += '</div>';
     if(worst){
       h += '<div class="callout"><b>'+esc(worst.name)+'</b> lost '+fmt(-worst.profit)+' across '+worst.n+' jobs. Break-even is about '+fmt(worst.cost/worst.n)+' a job and you averaged '+fmt(worst.rev/worst.n)+'. At a '+Math.round(C.margin*100)+'% margin you would charge about '+fmt(worst.cost/worst.n/(1-C.margin))+'.</div>';
     }
-    h += '<div class="tablewrap"><table><thead><tr><th>'+(groupMode==='type'?'Job type':'Job title')+'</th><th>Jobs</th><th>Avg price</th><th>Jobber profit</th><th>Real profit</th><th>Real margin</th><th>Break-even</th><th>Price at '+Math.round(C.margin*100)+'%</th><th>Left on table</th></tr></thead><tbody>';
+    h += '<div class="tablewrap"><table><thead><tr><th>'+(groupMode==='type'?'Job type':'Job title')+'</th><th>Jobs</th><th>Avg price</th><th>'+(manualMode?'Profit before drive':'Jobber profit')+'</th><th>Real profit</th><th>Real margin</th><th>Break-even</th><th>Price at '+Math.round(C.margin*100)+'%</th><th>Left on table</th></tr></thead><tbody>';
     rows.forEach(function(g){
       var m = g.profit/g.rev, cls = m < 0 ? 'bad' : (m < C.margin ? 'mid' : 'good');
       h += '<tr class="'+(g.profit<0?'loss':'')+'"><td>'+esc(g.name)+'</td><td class="num">'+g.n+'</td><td class="num">'+fmt(g.rev/g.n)+'</td><td class="num">'+fmt(g.jobber)+'</td><td class="num">'+fmt(g.profit)+'</td><td><span class="pill '+cls+'">'+pct(m)+'</span></td><td class="num">'+fmt(g.cost/g.n)+'</td><td class="num">'+fmt(g.cost/g.n/(1-C.margin))+'</td><td class="num">'+(g.short>0?fmt(g.short):'<span class="muted">$0</span>')+'</td></tr>';
@@ -440,7 +457,7 @@ footer a{color:inherit}
 
   // ---------- Wire up ----------
   function load(list, label){
-    jobs = list; source = label;
+    jobs = list; source = label; manualMode = !!list.manual;
     var st = $('status'); st.hidden = false; st.className = 'status ok';
     st.textContent = list.length + ' jobs loaded' + (label ? ' from ' + label : '') + '.';
     render();
@@ -462,6 +479,22 @@ footer a{color:inherit}
   drop.addEventListener('drop', function(e){ readFile(e.dataTransfer.files[0]); });
   drop.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); $('file').click(); } });
   $('sample').addEventListener('click', function(){ load(sample(), 'the sample shop'); });
+  var MANUAL = [['Diagnostic / service call',[40,99,1.25,10]],['Maintenance / tune-up',[30,139,1.5,25]],['Repair',[25,380,2.25,90]],['Drain / sewer',[0,245,1.5,10]],['Water heater',[4,1900,5,900]],['System install',[3,9500,18,4400]]];
+  $('mrows').innerHTML = MANUAL.map(function(m,k){
+    return '<div class="mrow" role="row"><b>'+m[0]+'</b>' + m[1].map(function(v,f){ return '<input inputmode="decimal" data-r="'+k+'" data-f="'+f+'" placeholder="'+v+'" aria-label="'+m[0]+' '+['jobs per month','average price','hours on site','parts cost'][f]+'">'; }).join('') + '</div>';
+  }).join('');
+  $('manualBtn').addEventListener('click', function(){ $('manual').hidden = !$('manual').hidden; });
+  $('manualGo').addEventListener('click', function(){
+    var out = [];
+    MANUAL.forEach(function(m,k){
+      var v = [0,1,2,3].map(function(f){ var el = document.querySelector('#mrows input[data-r="'+k+'"][data-f="'+f+'"]'); var x = parseFloat(String(el.value).replace(/[$,\s]/g,'')); return isNaN(x) ? NaN : x; });
+      var n = Math.round(v[0]); if(!(n > 0) || !(v[1] > 0)) return;
+      for(var z=0; z<n; z++) out.push({ title:m[0], num:'', rev:v[1], hrs:v[2] > 0 ? v[2] : NaN, laborCol:NaN, items:v[3] > 0 ? v[3] : 0, exp:0 });
+    });
+    if(!out.length){ var st = $('status'); st.hidden = false; st.className = 'status err'; st.textContent = 'Fill in jobs per month and average price for at least one job type.'; return; }
+    out.hasTime = true; out.hasLabor = false; out.hasItems = true; out.manual = true;
+    load(out, 'your numbers (one month)');
+  });
   ['wage','burden','truck','driveSvc','driveIns','overhead','margin'].forEach(function(id){ $(id).addEventListener('input', render); });
   $('wizBtn').addEventListener('click', function(){ $('wizard').hidden = !$('wizard').hidden; wiz(); });
   ['wRent','wIns','wOffice','wSoft','wMkt','wOther','wTechs','wHrs'].forEach(function(id){ $(id).addEventListener('input', wiz); });
