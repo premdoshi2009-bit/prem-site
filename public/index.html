@@ -94,6 +94,18 @@ a{color:inherit}
   .stack{display:flex}
 }
 
+
+/* projects: quiet list under the tabs */
+.projects{display:flex;flex-direction:column;gap:16px;padding-top:8px}
+.projects h2{margin:0;font-weight:400}
+.plist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.proj{display:flex;flex-direction:column;gap:8px;padding:20px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:12px;text-decoration:none;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.proj:hover{background:color-mix(in srgb,currentColor 4%,transparent);border-color:color-mix(in srgb,currentColor 28%,transparent)}
+.pname{font-size:20px;line-height:28px;font-weight:500;letter-spacing:-.01em}
+.pline{font-size:15px;line-height:22px;opacity:.72;flex:1}
+.home-hot .projects{opacity:.24;transition:opacity .3s var(--ease)}
+@media (max-width:820px){.plist{grid-template-columns:minmax(0,1fr);gap:12px}}
+
 /* ---------- rooms ---------- */
 #room{display:flex;flex-direction:column;gap:clamp(32px,5vh,48px)}
 .room-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;border-bottom:1px solid color-mix(in srgb,currentColor 24%,transparent);padding-bottom:24px}
@@ -155,6 +167,10 @@ a{color:inherit}
     </div>
     <nav class="tabs" id="tabs" aria-label="Sections"></nav>
     <div class="stack" id="stack"></div>
+    <section class="projects" aria-labelledby="proj-h">
+      <h2 class="mono muted" id="proj-h">Things I've built</h2>
+      <div class="plist" id="plist"></div>
+    </section>
   </main>
 
   <article id="room" hidden></article>
@@ -183,11 +199,11 @@ const ROOMS = [
 <p>I drafted the claim letter template that went out to residents, and spent the rest of the summer on escrow accounts, vendor payments, and <span class="term" data-k="budget reports" data-n="Reports comparing what each department was allotted with what it actually spent.">budget reports</span>.</p>`},
  { id:"agents", label:"Agents", bg:"#2338D6", fg:"#EEF0FF", line:`I build <u>agents</u> that run parts of my day`,
    kicker:"Side builds · 2026", title:"Agents", nolede:true,
-   stat:"1", statNote:"running now, more as I build them",
+   stat:"3", statNote:"people run my task agent, me and two friends",
    teaser:"Small AI agents I build to run parts of my day. I add them here as they come.",
    body:`<p>These are small <span class="term" data-k="agent" data-n="A program that uses an AI model to take actions on its own, like checking a site and updating a list, instead of only answering questions.">agents</span> I build to run parts of my day. I add new ones here as I finish them.</p>
 <div class="items">
- <div class="item"><h3>Daily task agent</h3><span class="status mono"><i></i>Running</span><p>Checks my school portal and email, adds what's due to <span class="term" data-k="Todoist" data-n="The to-do app I use. The agent adds each task with a date and moves unfinished ones forward, never past the due date.">Todoist</span>, reschedules what I didn't finish, and asks me when it isn't sure, like when I'll study for a test.</p></div>
+ <div class="item"><h3>Daily task agent</h3><span class="status mono"><i></i>Running</span><p>Checks my school portal and email, adds what's due to <span class="term" data-k="Todoist" data-n="The to-do app I use. The agent adds each task with a date and moves unfinished ones forward, never past the due date.">Todoist</span>, reschedules what I didn't finish, and asks me when it isn't sure, like when I'll study for a test. Two friends set up their own copies after I shared it.</p></div>
 </div>`},
  { id:"class", label:"Class", bg:"#E8B43A", fg:"#1E1606", line:`I'm <u>president of my class</u>`,
    kicker:"Class President · three terms", title:"Running my class",
@@ -196,6 +212,11 @@ const ROOMS = [
    body:`<p>My class has 220+ people, and they've elected me president three times, starting sophomore year.</p>
 <p>The job is mostly events and the money to pay for them, like junior prom, a Halfway to Senior party, and fundraisers, including Mahwah's first <span class="term" data-k="Chick-fil-A fundraiser" data-n="The restaurant gives back a share of a night's sales to the class. Mahwah had never done one with Chick-fil-A before.">Chick-fil-A fundraiser</span>. All in, we've raised over $15,000.</p>
 <p>I'm also president of Mu Alpha Theta, the math honor society.</p>`}
+];
+const PROJECTS = [
+ { href:"/job-profit/", name:"Job profit check", line:"Shows HVAC and plumbing shops which job types make money after labor, drive time, truck and overhead" },
+ { href:"/weld/", name:"Weld practice", line:"Weld symbols, WPS sheets and print reading for high school shop classes, in the browser" },
+ { href:"/sponsor-recap/", name:"Sponsor Recap", line:"Monthly ad recaps and renewal emails for local newsletters to send their sponsors" }
 ];
 const byId = Object.fromEntries(ROOMS.map(r=>[r.id,r]));
 const $ = id => document.getElementById(id);
@@ -210,6 +231,8 @@ function paint(r){
 /* binder tabs (computer) and room cards (phone) */
 $('tabs').innerHTML = ROOMS.map(r=>`<a class="tab" href="#${r.id}" data-room="${r.id}" style="--c:${r.bg}"><span class="mono muted">${r.label}</span><span class="fig">${r.stat}</span><span class="note">${r.statNote}</span></a>`).join('');
 $('stack').innerHTML = ROOMS.map(r=>`<a class="card" href="#${r.id}" style="--c:${r.bg}"><span class="mono muted">${r.kicker}</span><span class="line">${r.line}</span><span class="fig">${r.stat}<small>${r.statNote}</small></span><span class="mono">Open →</span></a>`).join('');
+
+$('plist').innerHTML = PROJECTS.map(x=>`<a class="proj" href="${x.href}"><span class="pname">${x.name}</span><span class="pline">${x.line}</span><span class="mono">Open →</span></a>`).join('');
 
 /* phone: cards below the first screen rise in once as you reach them */
 if('IntersectionObserver' in window){
