@@ -170,6 +170,9 @@ footer a{color:inherit}
   header .meta,footer,.actions,.progress,.note{display:none!important}
   .card{border:none;padding:0}
 }
+.hit:focus-visible,.zone:focus-visible,[data-slot]:focus-visible rect{outline:none;stroke:#D9480F;stroke-width:3;stroke-opacity:1;fill-opacity:.18}
+[data-slot]:focus-visible{outline:none}
+tr.pick:focus-visible{outline:3px solid #D9480F;outline-offset:-3px}
 </style>
 </head>
 <body>
@@ -680,6 +683,29 @@ footer a{color:inherit}
     $('next').textContent = (i === T.length-1) ? 'See score card' : 'Next';
     var st = $('stage'); st.innerHTML = '';
     ({place:renderPlace, tap:renderTap, labels:renderLabels, build:renderBuild, mcq:renderMcq, pick:renderPick, multi:renderMulti, number:renderNumber, setup:renderSetup})[t.kind](t, st);
+    if(/^(place|tap|labels|pick)$/.test(t.kind)) a11y(st);
+  }
+
+  // Keyboard and screen reader access for tap targets drawn in SVG or tables
+  var NAMES = {above:'Above the reference line', below:'Below the reference line',
+    flag:'Flag', allaround:'Circle where the arrow meets the line', tail:'Tail', symbol:'Weld symbol', size:'Number left of the symbol', arrow:'Arrow', ref:'Reference line',
+    len:'6.00 dimension', height:'4.00 plus or minus .03 dimension', loc:'1.50 dimension', hole:'Hole callout', center:'Left hole', hidden:'Dashed lines in the front view', vis:'Right edge of the front view',
+    tb0:'Title block: part', material:'Title block: material', tb2:'Title block: quantity', scale:'Title block: scale', tb4:'Title block: drawing number'};
+  var SLOTNAMES = {left:'Box left of the symbol', right:'Box right of the symbol', tail:'Box at the tail'};
+  function a11y(st){
+    st.querySelectorAll('.zone, .hit, [data-slot], tr.pick').forEach(function(el){
+      if(el.getAttribute('tabindex')) return;
+      el.setAttribute('tabindex','0'); el.setAttribute('role','button');
+      var key = el.getAttribute('data-z') || el.getAttribute('data-p');
+      var name = NAMES[key];
+      if(el.matches('tr.pick')) name = 'WPS line: ' + el.textContent.replace(/\s+/g,' ').trim();
+      if(el.hasAttribute('data-slot')) name = SLOTNAMES[el.getAttribute('data-slot')] + ': empty';
+      if(name) el.setAttribute('aria-label', name);
+      el.addEventListener('keydown', function(e){
+        if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); el.dispatchEvent(new MouseEvent('click', {bubbles:true})); }
+      });
+      var svg = el.closest('svg'); if(svg && svg.getAttribute('role') === 'img') svg.setAttribute('role','group');
+    });
   }
 
   function finishTask(ok, extraHtml){
@@ -770,6 +796,7 @@ footer a{color:inherit}
       st.querySelectorAll('[data-slot]').forEach(function(g){
         var k = g.getAttribute('data-slot'), v = placed[k]||'';
         g.querySelector('text').textContent = v;
+        g.setAttribute('aria-label', (SLOTNAMES[k]||'Box') + ': ' + (v || 'empty'));
         g.querySelector('rect').classList.toggle('filled', !!v);
         g.querySelector('rect').classList.remove('ready');
       });
