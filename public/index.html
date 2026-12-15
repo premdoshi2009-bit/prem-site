@@ -98,7 +98,7 @@ a{color:inherit}
 /* projects: quiet list under the tabs */
 .projects{display:flex;flex-direction:column;gap:16px;padding-top:8px}
 .projects h2{margin:0;font-weight:400}
-.plist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.plist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 .proj{display:flex;flex-direction:column;gap:8px;padding:20px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:12px;text-decoration:none;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
 .proj:hover{background:color-mix(in srgb,currentColor 4%,transparent);border-color:color-mix(in srgb,currentColor 28%,transparent)}
 .pname{font-size:20px;line-height:28px;font-weight:500;letter-spacing:-.01em}
@@ -214,6 +214,7 @@ const ROOMS = [
 <p>I'm also president of Mu Alpha Theta, the math honor society.</p>`}
 ];
 const PROJECTS = [
+ { href:"/sec/", name:"SEC comment letters", line:"Type a ticker and read every letter between the SEC and that company, grouped by review" },
  { href:"/job-profit/", name:"Job profit check", line:"Shows HVAC and plumbing shops which job types make money after labor, drive time, truck and overhead" },
  { href:"/weld/", name:"Weld practice", line:"Weld symbols, WPS sheets and print reading for high school shop classes, in the browser" },
  { href:"/sponsor-recap/", name:"Sponsor Recap", line:"Monthly ad recaps and renewal emails for local newsletters to send their sponsors" }
