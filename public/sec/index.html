@@ -519,11 +519,13 @@ function salutation(text) {
    Returns '' when the letter has no numbered comments, so the preview stays as it was. */
 const PARA = '\u2029';
 const NUM1 = /^(?:Comment\s+(?:No\.?\s*)?)?1\s*[.):](?!\d)\s*(?=\S)/i;
-const NUM1_ALONE = /^(?:Comment\s+(?:No\.?\s*)?)?1\s*[.):]$/i;
-const NUM2 = /^(?:Comment\s+(?:No\.?\s*)?)?2\s*[.):](?!\d)(\s*\S|$)/i;
+const NUM1_ALONE = /^(?:(?:Comment\s+(?:No\.?\s*)?)?1\s*[.):]|Comment\s+(?:No\.?\s*)?1)$/i;
+const NUM2 = /^(?:(?:Comment\s+(?:No\.?\s*)?)?2\s*[.):](?!\d)(\s*\S|$)|Comment\s+(?:No\.?\s*)?2$)/i;
 const NUM1_INLINE = /(?:^|[\s:;])1\.\s*(?=[A-Z“"])/g;
 const LEADIN = /\b(item|items|note|notes|section|part|rule|no|nos|page|pages|exhibit|schedule|article|step|amendment|annex|appendix|chapter|level|tier|phase)\.?\s*$/i;
 const RESP_LABEL = /^(?:[A-Z][\w.&’'-]*\s+)?(?:Company\s+)?Response(?:\s+to\s+(?:the\s+)?(?:Staff[’']?s?\s+)?Comment(?:\s+No\.?)?\s*1)?\s*(?:[:.–—-]\s*|$)/i;
+// How SEC staff comments open, for spotting a comment a reply quotes without a number.
+const QUOTED_COMMENT = /^(We (also |further )?(note|refer)\b|Please (?!note\b|do not\b|don’t\b|feel\b|contact\b|call\b|direct\b|let\b|advise the undersigned\b)|Tell us\b|Refer to\b|You (disclose|state|indicate|present|recognize|recorded|report)\b|It (appears|is unclear|remains unclear|continues to be unclear)\b|Provide\b|Explain\b|Revise\b|In future filings\b|Describe\b|Clarify\b|Quantify\b)/i;
 function commentStart(paras) {
   for (let i = 0; i < paras.length; i++) {
     // The number can sit on its own line ("1." then the comment as the next paragraph).
@@ -543,13 +545,25 @@ function commentPreview(head, sal, form, companyName) {
   const ptext = head.replace(/\r/g, '').replace(/\n[ \t]*\n\s*/g, PARA).replace(/[^\S\u2029]+/g, ' ');
   const s = salutation(ptext);
   const paras = (s ? ptext.slice(s.index + s[0].length) : ptext).split(PARA).map(p => p.trim()).filter(Boolean);
-  const at = commentStart(paras);
-  if (!at) return '';
+  let at = commentStart(paras), stop;
+  const unnumbered = !at;
+  if (!at) {
+    // A reply to a single unnumbered comment still quotes it ("We note…", "Please tell us…") before answering.
+    // Acceleration and similar requests can say "Please provide…" without quoting a comment.
+    if (form === 'UPLOAD' || /Rule 461|accelerat/i.test(paras.slice(0, 3).join(' '))) return '';
+    const q = paras.findIndex(p => QUOTED_COMMENT.test(p));
+    if (q < 0) return '';
+    at = [q, 0]; stop = paras.length;
+  }
   const [ci, off] = at;
-  const from = (i, o = 0) => [paras[i].slice(o), ...paras.slice(i + 1)].join(' ');
+  const from = (i, o = 0) => {
+    // An answer can open with a request for confidential treatment; start after it.
+    if (!o && i + 1 < paras.length && /^Pursuant to (?:17 C\.?F\.?R\.?|Rule 83)\b/i.test(paras[i])) i++;
+    return [paras[i].slice(o), ...paras.slice(i + 1)].join(' ');
+  };
   if (form === 'UPLOAD') return from(ci, off);
   // Company reply: find where it stops quoting comment 1 and starts answering.
-  let stop = paras.findIndex((p, k) => k > ci && NUM2.test(p));
+  if (stop === undefined) stop = paras.findIndex((p, k) => k > ci && NUM2.test(p));
   if (stop < 0) stop = paras.length;
   const inline = /\b(?:Company\s+)?Response\s*:\s*/i.exec(paras[ci].slice(off));
   if (inline) return from(ci, off + inline.index + inline[0].length);
@@ -559,9 +573,10 @@ function commentPreview(head, sal, form, companyName) {
   }
   const name = (String(companyName).match(/^[A-Za-z][A-Za-z&.-]{2,}/) || [''])[0].replace(/\.$/, '');
   const nameAlt = name && name.toLowerCase() !== 'the' ? '|' + name.replace(/[.*+?^$|()[\]\\{}]/g, m => '\\' + m) + '\\b(?!\\s*[-‐–]\\s*\\d)' : '';
-  const opener = new RegExp('^(The (Company|Registrant|Partnership|Bank|Trust|Fund|Issuer)\\b|We (?!(also |further |again )?note\\b)(?!may\\b)|Our\\b|In response\\b|As (requested|discussed|noted)\\b|In accordance\\b|Management\\b' + nameAlt + ')', 'i');
-  for (let k = ci + 1; k < stop; k++) if (opener.test(paras[k])) return from(k);
-  return from(ci, off);
+  // An answer can open with a short heading of its own ("Overview. As noted in our letter…").
+  const opener = new RegExp('^(?:[A-Z][a-z]+(?: [a-z]+){0,2}\\.\\s+)?(The (Company|Registrant|Partnership|Bank|Trust|Fund|Issuer|Firm|Corporation)\\b|We (?!(also |further |again )?note\\b)(?!may\\b)|Our\\b|In response\\b|As (requested|discussed|noted|previously|indicated|described)\\b|In accordance\\b|Management\\b' + nameAlt + ')', 'i');
+  for (let k = ci + 1; k < stop; k++) if (paras[k].length >= 20 && opener.test(paras[k])) return from(k);
+  return unnumbered ? '' : from(ci, off);
 }
 
 function analyze(L, info, companyName) {
