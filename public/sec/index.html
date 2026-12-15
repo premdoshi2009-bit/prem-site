@@ -481,7 +481,9 @@ function reLabel(re) {
   const i = s.search(/\b(Amendment|Amended|Forms?\b|Registration|Schedule|Preliminary|Definitive|Annual Report|Quarterly Report|Current Report|Proxy|Offering|Post-Effective|Draft|Information Statement|Tender)/i);
   if (i > 0) s = s.slice(i);
   s = s.replace(/\bFile\s+Nos?\b.*$/i, '').replace(/\b(Responses?|Letters?|Correspondence|Supplemental responses?)\s+(dated|submitted)\b.*$/i, '')
-       .replace(/\bCIK\b.*$/i, '').replace(/\s+/g, ' ').replace(/[\s,;:.–-]+$/, '').trim();
+       .replace(/\bCIK\b.*$/i, '')
+       .replace(/(?<!\b(?:to|on|of|and|in|under|or|with))\s+(?=Forms?\s+(?:[0-9]{1,2}-[A-Z]{1,3}|[A-Z]{1,2}-[0-9]{1,2}|20-F|40-F)\b)/gi, ' · ')
+       .replace(/\s+/g, ' ').replace(/[\s,;:.–-]+$/, '').trim();
   if (!s || s.length < 6) return '';
   if (s.length > 170) s = s.slice(0, 170).replace(/\s+\S*$/, '') + '…';
   s = shortMonths(s).split(' ').map((w, k) => (k > 0 && LOWER.has(w.toLowerCase())) ? w.toLowerCase() : w).join(' ');
@@ -690,7 +692,7 @@ async function loadLetters(data, my) {
   const failed = [];
   const tick = () => showProgress(`Reading ${total} letter${total === 1 ? '' : 's'} from SEC… ${done} of ${total}`, 0.05 + 0.95 * done / total);
   tick();
-  const pdfs = [];
+  const pdfs = [], retry = [];
   for (let i = 0; i < letters.length; i += 8) {
     const batch = letters.slice(i, i + 8);
     let res;
@@ -701,11 +703,30 @@ async function loadLetters(data, my) {
     }
     for (const info of res.letters) {
       const L = byAcc.get(info.acc); if (!L) continue;
-      if (info.error) { failed.push(L); L.failed = true; analyze(L, {}, data.name); done++; continue; }
+      if (info.error) { retry.push(L); continue; }
       if (info.kind === 'pdf') { pdfs.push([L, info]); continue; }
       analyze(L, info, data.name); done++;
     }
     tick();
+  }
+  // Letters SEC didn't answer the first time get one more try after a short pause.
+  if (retry.length) {
+    await new Promise(r => setTimeout(r, 2000));
+    if (my !== run) return;
+    for (let i = 0; i < retry.length; i += 8) {
+      const batch = retry.slice(i, i + 8);
+      let res;
+      try { res = await api(`/api/sec/letters?cik=${data.cik}&a=${batch.map(L => L.acc).join(',')}`); }
+      catch (e) { res = { letters: batch.map(L => ({acc: L.acc, error: e.message})) }; }
+      if (my !== run) return;
+      for (const info of res.letters) {
+        const L = byAcc.get(info.acc); if (!L) continue;
+        if (info.error) { failed.push(L); L.failed = true; analyze(L, {}, data.name); done++; continue; }
+        if (info.kind === 'pdf') { pdfs.push([L, info]); continue; }
+        analyze(L, info, data.name); done++;
+      }
+      tick();
+    }
   }
   // PDFs after the text letters, so the decoded copies are already cached on the server.
   for (const [L, info] of pdfs) {
