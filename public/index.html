@@ -29,7 +29,7 @@
 [hidden]{display:none!important}
 img{max-width:100%}
 /* Direction: a deal binder. One sentence opens the site; each room is a tab with its color and one figure.
-   Chrome stays grey and quiet; the room colors are the only color, and they flood the page when a room is in focus.
+   Chrome stays grey and quiet. On the home page a room shows only as the colored underline of its phrase; its color fills the page only inside the room.
    Phone: a short statement first, then one card per room revealed as you scroll. */
 :root{
   color-scheme:light;
@@ -301,7 +301,7 @@ function renderRoom(r){
 function route(){
   const r = byId[location.hash.slice(1)];
   if(r){ $('home').hidden=true; $('room').hidden=false; paint(r); renderRoom(r); window.scrollTo(0,0); }
-  else { $('room').hidden=true; $('home').hidden=false; reset(); }
+  else { $('room').hidden=true; $('home').hidden=false; paint(null); reset(); }
 }
 addEventListener('hashchange',route);
 addEventListener('keydown',e=>{ if(e.key==='Escape' && byId[location.hash.slice(1)]) location.hash='home'; });
