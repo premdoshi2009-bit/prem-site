@@ -110,6 +110,7 @@ button,input{font:inherit;color:inherit}
 .excerpt.missing{font-style:italic;opacity:.6}
 .src{align-self:flex-start;text-decoration:none;border-bottom:1px solid var(--line-strong)}
 .src:hover{border-bottom-color:currentColor}
+.src-open{font-size:16px;line-height:24px;font-weight:500;border-bottom-color:currentColor}
 .closing-tag{display:inline-block;margin-left:8px}
 
 .others-h{margin:8px 0 0;font-weight:400}
@@ -753,8 +754,16 @@ function companyHead(data, nThreads, nLetters, span) {
 function letterHtml(L, cik) {
   const url = `https://www.sec.gov/Archives/edgar/data/${cik}/${L.acc.replace(/-/g, '')}/${L.doc || L.acc + '.txt'}`;
   let excerpt;
-  if (L.failed) excerpt = `<p class="excerpt missing">SEC didn’t send this letter’s text in time. The original is linked below.</p>`;
-  else if (L.scanned) excerpt = `<p class="excerpt missing">This letter is a scanned image, so there’s no text to preview.</p>`;
+  // SEC didn't answer for this letter after both tries: put the way to read it where the preview would be.
+  if (L.failed) return `<li class="letter ${L.form === 'UPLOAD' ? 'sec' : 'co'}">
+    <div class="when mono">${fmtDate(L.date)}</div>
+    <div class="body">
+      <div class="who">${esc(L.who || (L.form === 'UPLOAD' ? 'SEC staff' : ''))}</div>
+      <p class="excerpt missing">SEC didn’t answer when this page asked for the letter, so there’s no preview.</p>
+      <a class="src src-open" href="${esc(url)}" target="_blank" rel="noopener">Open this letter on sec.gov →</a>
+    </div>
+  </li>`;
+  if (L.scanned) excerpt = `<p class="excerpt missing">This letter is a scanned image, so there’s no text to preview.</p>`;
   else if (!L.excerpt) excerpt = `<p class="excerpt missing">No text preview for this letter.</p>`;
   else excerpt = `<p class="excerpt">${esc(L.excerpt)}</p>`;
   const kind = L.form === 'UPLOAD' ? 'sec' : 'co';
