@@ -13,6 +13,7 @@ const TTL = {
   tickers: 24 * 3600,          // ticker list changes rarely
   company: 6 * 3600,           // new letters show up now and then
   letter: 30 * 24 * 3600,      // a filed letter never changes
+  missing: 24 * 3600,          // a letter EDGAR answered 404 for
 };
 
 export default {
@@ -38,8 +39,32 @@ export default {
 
 /* ---------------- talking to SEC ---------------- */
 
+// retryable: SEC was slow, limiting or having trouble, so the same request may work a moment later.
 class SecError extends Error {
-  constructor(message, status = 502) { super(message); this.status = status; }
+  constructor(message, status = 502, retryable = false) { super(message); this.status = status; this.retryable = retryable; }
+}
+
+const RETRY_PAUSE_MS = 1500;
+
+// Runs fn; if SEC was slow or limiting, waits a moment and runs it once more.
+async function withRetry(fn, what) {
+  try {
+    return await fn();
+  } catch (e) {
+    if (!(e instanceof SecError) || !e.retryable) throw e;
+    console.warn(`Retrying ${what} after: ${e.message}`);
+    await sleep(RETRY_PAUSE_MS);
+    return await fn();
+  }
+}
+
+// Turns a failure while reading SEC's answer (timeout, dropped connection) into a retryable SecError.
+async function readBody(p) {
+  try { return await p; }
+  catch (e) {
+    if (e instanceof SecError) throw e;
+    throw new SecError(e && e.name === 'TimeoutError' ? 'SEC is taking too long to answer.' : 'SEC stopped answering partway through.', 504, true);
+  }
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -53,33 +78,27 @@ async function takeSlot() {
   if (at > now) await sleep(at - now);
 }
 
-// Returns the Response, or null for 404. Throws SecError when SEC is slow, down or refusing.
+// One request to SEC. Returns the Response, or null for 404. Throws SecError when SEC is slow, down or refusing;
+// callers wrap it in withRetry. The timeout also covers reading the body.
 async function secFetch(u, c) {
   if (!c.env.SEC_USER_AGENT) throw new SecError('The SEC contact header is not set up on this server.', 500);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await takeSlot();
-    let r;
-    try {
-      r = await fetch(u, {
-        headers: { 'User-Agent': c.env.SEC_USER_AGENT, 'Accept-Encoding': 'gzip, deflate' },
-        signal: AbortSignal.timeout(Number(c.env.SEC_TIMEOUT_MS) || SEC_TIMEOUT_MS),
-      });
-    } catch (e) {
-      if (attempt === 0) continue;
-      throw new SecError(e && e.name === 'TimeoutError'
-        ? 'SEC is taking too long to answer.' : 'SEC could not be reached.', 504);
-    }
-    if (r.status === 404) return null;
-    if (r.ok) return r;
-    console.warn(`SEC ${r.status} for ${u}`, (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300));
-    // 403 and 429 are how SEC says "slow down"; 5xx is SEC having trouble.
-    if (attempt === 0 && (r.status === 403 || r.status === 429 || r.status >= 500)) {
-      await sleep(1500);
-      continue;
-    }
-    if (r.status === 403 || r.status === 429) throw new SecError('SEC is limiting requests right now.', 503);
-    throw new SecError(`SEC returned an error (${r.status}).`, 502);
+  await takeSlot();
+  let r;
+  try {
+    r = await fetch(u, {
+      headers: { 'User-Agent': c.env.SEC_USER_AGENT, 'Accept-Encoding': 'gzip, deflate' },
+      signal: AbortSignal.timeout(Number(c.env.SEC_TIMEOUT_MS) || SEC_TIMEOUT_MS),
+    });
+  } catch (e) {
+    throw new SecError(e && e.name === 'TimeoutError'
+      ? 'SEC is taking too long to answer.' : 'SEC could not be reached.', 504, true);
   }
+  if (r.status === 404) return null;
+  if (r.ok) return r;
+  console.warn(`SEC ${r.status} for ${u}`, (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300));
+  // 403 and 429 are how SEC says "slow down"; 5xx is SEC having trouble.
+  if (r.status === 403 || r.status === 429) throw new SecError('SEC is limiting requests right now.', 503, true);
+  throw new SecError(`SEC returned an error (${r.status}).`, 502, r.status >= 500);
 }
 
 /* ---------------- caching: per-isolate memory, then the Cache API ---------------- */
@@ -132,9 +151,11 @@ async function loadTickers(c) {
   if (tickerRows && Date.now() - tickerRowsAt < TTL.tickers * 1000) return tickerRows;
   let text = await cacheGetText(c, 'tickers-v1');
   if (!text) {
-    const r = await secFetch('https://www.sec.gov/files/company_tickers.json', c);
-    if (!r) throw new SecError('SEC ticker list is missing.', 502);
-    const j = await r.json();
+    const j = await withRetry(async () => {
+      const r = await secFetch('https://www.sec.gov/files/company_tickers.json', c);
+      if (!r) throw new SecError('SEC ticker list is missing.', 502);
+      return readBody(r.json());
+    }, 'ticker list');
     text = JSON.stringify(Object.values(j).map(x => [String(x.ticker), Number(x.cik_str), String(x.title)]));
     cachePut(c, 'tickers-v1', text, TTL.tickers);
   }
@@ -184,9 +205,11 @@ async function loadCompany(cik, c) {
   if (cachedText) return cachedText;
 
   const pad = String(cik).padStart(10, '0');
-  const r = await secFetch(`https://data.sec.gov/submissions/CIK${pad}.json`, c);
-  if (!r) return null;
-  const sub = await r.json();
+  const sub = await withRetry(async () => {
+    const r = await secFetch(`https://data.sec.gov/submissions/CIK${pad}.json`, c);
+    return r ? readBody(r.json()) : null;
+  }, `submissions ${cik}`);
+  if (!sub) return null;
 
   const letters = [];
   const index = {};
@@ -206,9 +229,11 @@ async function loadCompany(cik, c) {
   take(sub.filings.recent);
   // Older filings live in extra files listed under filings.files.
   for (const file of sub.filings.files || []) {
-    const fr = await secFetch(`https://data.sec.gov/submissions/${file.name}`, c);
-    if (!fr) throw new SecError('Part of the filing history is missing on SEC right now.', 502);
-    take(await fr.json());
+    take(await withRetry(async () => {
+      const fr = await secFetch(`https://data.sec.gov/submissions/${file.name}`, c);
+      if (!fr) throw new SecError('Part of the filing history is missing on SEC right now.', 502);
+      return readBody(fr.json());
+    }, file.name));
   }
   letters.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 
@@ -245,43 +270,45 @@ async function letters(url, c) {
   if (!/^\d{1,10}$/.test(cik) || !accs.length || accs.length > MAX_BATCH || !accs.every(a => ACC.test(a))) {
     return json({ error: 'bad_request', message: 'Bad letter request.' }, 400);
   }
-  // Run in parallel; secFetch spaces the actual SEC requests out.
+  // Run in parallel; secFetch spaces the actual SEC requests out. One letter failing never sinks the batch.
   const out = await Promise.all(accs.map(acc => loadLetter(Number(cik), acc, c).catch(e => {
-    if (!(e instanceof SecError)) throw e;
-    return { acc, error: e.message };
+    if (!(e instanceof SecError)) console.error(`letter ${acc}`, e && e.stack || e);
+    return { acc, error: e instanceof SecError ? e.message : 'This letter could not be read.' };
   })));
   const anyFailed = out.some(x => x.error);
   return json({ letters: out }, 200, anyFailed ? 0 : 86400);
 }
 
+// Cached letters come straight back. Otherwise fetch from SEC, retrying once if SEC was slow or limiting.
+// Only a successful read is cached; a failure throws and leaves the cache untouched.
 async function loadLetter(cik, acc, c) {
   const key = `letter-v1-${acc}`;
   const hit = await cacheGetText(c, key);
   if (hit) return JSON.parse(hit);
 
-  const r = await secFetch(`${archiveBase(cik, acc)}/${acc}.txt`, c);
-  if (!r) {
-    const missing = { acc, kind: 'none' };
-    cachePut(c, key, JSON.stringify(missing), TTL.letter);
-    return missing;
-  }
-  const raw = await readSubmission(r);
-  const info = parseSubmission(raw);
+  const { result, pdf, missing } = await withRetry(() => fetchLetter(cik, acc, c), `letter ${acc}`);
+  if (pdf) cachePut(c, `pdf-v1-${acc}`, pdf, TTL.letter, 'application/pdf');
+  // A letter EDGAR doesn't have (404) is cached for a shorter time, in case it shows up later.
+  cachePut(c, key, JSON.stringify(result), missing ? TTL.missing : TTL.letter);
+  return result;
+}
 
-  let result;
+async function fetchLetter(cik, acc, c) {
+  const r = await secFetch(`${archiveBase(cik, acc)}/${acc}.txt`, c);
+  if (!r) return { result: { acc, kind: 'none' }, missing: true };
+  const raw = await readBody(readSubmission(r));
+  const info = parseSubmission(raw);
   if (info.pdf) {
-    // SEC publishes some letters only as PDF. Keep the decoded PDF so the page can read it without another SEC trip.
-    cachePut(c, `pdf-v1-${acc}`, info.pdf, TTL.letter, 'application/pdf');
-    result = { acc, form: info.form, ref: info.ref, kind: 'pdf', file: info.file };
-  } else {
-    const text = info.text || '';
-    result = {
+    // SEC publishes some letters only as PDF. The decoded PDF is cached so the page can read it without another SEC trip.
+    return { result: { acc, form: info.form, ref: info.ref, kind: 'pdf', file: info.file }, pdf: info.pdf };
+  }
+  const text = info.text || '';
+  return {
+    result: {
       acc, form: info.form, ref: info.ref, kind: text.trim() ? info.kind : 'none',
       head: text.slice(0, 6000), tail: text.length > 6000 ? text.slice(-2500) : '',
-    };
-  }
-  cachePut(c, key, JSON.stringify(result), TTL.letter);
-  return result;
+    },
+  };
 }
 
 // Reads the full submission text. Company letters can carry huge exhibits, so for those
@@ -405,9 +432,11 @@ async function pdf(url, c) {
   const hit = await caches.default.match(cacheReq(c, `pdf-v1-${acc}`));
   if (hit) return new Response(hit.body, { headers });
 
-  const r = await secFetch(`${archiveBase(cik, acc)}/${name}`, c);
-  if (!r) return json({ error: 'not_found', message: 'That PDF is not on EDGAR.' }, 404);
-  const buf = await r.arrayBuffer();
+  const buf = await withRetry(async () => {
+    const r = await secFetch(`${archiveBase(cik, acc)}/${name}`, c);
+    return r ? readBody(r.arrayBuffer()) : null;
+  }, `pdf ${acc}`);
+  if (!buf) return json({ error: 'not_found', message: 'That PDF is not on EDGAR.' }, 404);
   cachePut(c, `pdf-v1-${acc}`, buf, TTL.letter, 'application/pdf');
   return new Response(buf, { headers });
 }
