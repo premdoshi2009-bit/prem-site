@@ -1,7 +1,13 @@
 {
   "name": "prem-site",
   "compatibility_date": "2026-06-01",
+  // The Worker only answers /api/sec/*; every other path is served from ./public as before.
+  "main": "worker/index.js",
   "assets": {
-    "directory": "./public"
-  }
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  // SEC_USER_AGENT (name and contact email sent to SEC) is set as a secret in Cloudflare,
+  // and in .dev.vars for wrangler dev. Keep variables set in the dashboard on deploy.
+  "keep_vars": true
 }
