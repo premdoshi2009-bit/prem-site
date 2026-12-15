@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SEC comment letters · Prem Doshi</title>
+<meta name="description" content="Look up any public company and read its SEC comment letters, grouped into one thread per review.">
+<link rel="canonical" href="https://premdoshi.com/sec/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://premdoshi.com/sec/">
+<meta property="og:title" content="SEC comment letters">
+<meta property="og:description" content="Look up any public company and read its SEC comment letters, grouped into one thread per review.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#ECEDEF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..700&family=DM+Mono:wght@400;500&display=swap">
+<style>
+[hidden]{display:none!important}
+/* Direction: a research desk in the site's binder style. Grey page, dark ink, one column you read down.
+   Each review is a thread: what was reviewed, then the letters in order, SEC on a filled mark, the company on an open one. */
+:root{
+  color-scheme:light;
+  --bg:#ECEDEF; --fg:#15171B;
+  --line:color-mix(in srgb,var(--fg) 16%,transparent);
+  --line-strong:color-mix(in srgb,var(--fg) 24%,transparent);
+  --sans:"Bricolage Grotesque","Helvetica Neue",Arial,sans-serif;
+  --mono:"DM Mono",ui-monospace,Menlo,monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:17px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-top:max(24px,env(safe-area-inset-top,0px));padding-bottom:max(48px,env(safe-area-inset-bottom,0px))}
+a{color:inherit}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:2px}
+.shell{max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:clamp(32px,6vh,56px)}
+.mono{font-family:var(--mono);font-size:13px;line-height:20px;letter-spacing:.01em}
+.muted{opacity:.64}
+
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.bar .name{font-weight:600;font-size:18px;letter-spacing:-.01em;text-decoration:none}
+
+.intro{display:flex;flex-direction:column;gap:16px;border-bottom:1px solid var(--line-strong);padding-bottom:28px}
+.intro h1{font-weight:500;font-size:clamp(40px,7vw,80px);line-height:1;letter-spacing:-.03em;margin:0;text-wrap:balance}
+.lede{margin:0;font-size:19px;line-height:28px;opacity:.72;max-width:50ch;text-wrap:pretty}
+
+.search{display:flex;gap:8px;margin-top:8px;max-width:560px}
+.search input{flex:1;min-width:0;height:52px;padding:0 16px;font-size:20px;letter-spacing:-.01em;background:color-mix(in srgb,var(--fg) 4%,transparent);
+  border:1px solid var(--line-strong);border-radius:12px;outline:none;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.search input::placeholder{color:currentColor;opacity:.4}
+.search input:focus{border-color:var(--fg);background:color-mix(in srgb,var(--fg) 2%,transparent)}
+.search button{height:52px;padding:0 22px;border:0;border-radius:12px;background:var(--fg);color:var(--bg);font-weight:500;cursor:pointer;transition:opacity .15s var(--ease)}
+.search button:hover{opacity:.86}
+.search button:disabled{opacity:.5;cursor:default}
+.tries{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
+.tries button{border:0;background:none;padding:2px 0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
+.tries button:hover{text-decoration-color:currentColor}
+
+/* status and messages */
+.status{display:flex;flex-direction:column;gap:10px}
+.status:empty{display:none}
+.track{height:2px;background:var(--line);border-radius:1px;overflow:hidden;max-width:560px}
+.fill{height:100%;width:0;background:var(--fg);transition:width .3s var(--ease)}
+.note{border-left:2px solid var(--fg);padding:4px 0 4px 16px;display:flex;flex-direction:column;gap:8px;max-width:62ch}
+.note h2{margin:0;font-size:22px;line-height:1.25;font-weight:500;letter-spacing:-.01em}
+.note p{margin:0}
+.textbtn{align-self:flex-start;border:1px solid var(--line-strong);background:none;border-radius:999px;padding:6px 14px;cursor:pointer}
+.textbtn:hover{border-color:currentColor}
+.choices{display:flex;flex-direction:column;border-top:1px solid var(--line);max-width:620px}
+.choices button{display:flex;justify-content:space-between;gap:16px;align-items:baseline;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 0;cursor:pointer}
+.choices button:hover .cn{text-decoration:underline}
+
+/* company */
+.company{display:flex;flex-direction:column;gap:8px}
+.company h2{margin:0;font-weight:500;font-size:clamp(30px,4.6vw,44px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+.facts{display:flex;flex-wrap:wrap;gap:4px 20px}
+.warn{margin:0;max-width:62ch}
+
+/* threads */
+.threads{display:flex;flex-direction:column;border-top:1px solid var(--line-strong)}
+.thread{border-bottom:1px solid var(--line-strong)}
+.thread > summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;padding:20px 0;align-items:start}
+.thread > summary::-webkit-details-marker{display:none}
+.thread > summary:hover .ttl{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.ttl{margin:0;font-weight:500;font-size:22px;line-height:1.3;letter-spacing:-.01em;text-wrap:pretty}
+.tmeta{grid-column:1;display:flex;flex-wrap:wrap;gap:2px 16px}
+.toggle{grid-row:1;grid-column:2;width:28px;height:28px;border:1px solid var(--line-strong);border-radius:50%;position:relative;margin-top:2px}
+.toggle::before,.toggle::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:1.5px;background:currentColor;transform:translate(-50%,-50%);transition:transform .2s var(--ease)}
+.toggle::after{transform:translate(-50%,-50%) rotate(90deg)}
+.thread[open] .toggle::after{transform:translate(-50%,-50%) rotate(0deg)}
+.state{display:inline-flex;align-items:center;gap:8px}
+.state i{width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor}
+.state.closed i{background:currentColor}
+
+.letters{list-style:none;margin:0 0 24px;padding:0;display:flex;flex-direction:column}
+.letter{position:relative;display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 24px;padding:0 0 22px 0}
+.letter .when{padding-top:3px}
+.letter .body{position:relative;padding-left:24px;border-left:1px solid var(--line-strong);display:flex;flex-direction:column;gap:6px;padding-bottom:4px}
+.letter:last-child .body{border-left-color:transparent}
+.letter .body::before{content:"";position:absolute;left:-5px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--bg);border:1.5px solid var(--fg)}
+.letter.sec .body::before{background:var(--fg)}
+.who{font-weight:500;font-size:17px;line-height:24px}
+.who span{font-weight:400;opacity:.64}
+.excerpt{margin:0;font-size:16px;line-height:25px;opacity:.82;max-width:64ch;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.excerpt.missing{font-style:italic;opacity:.6}
+.src{align-self:flex-start;text-decoration:none;border-bottom:1px solid var(--line-strong)}
+.src:hover{border-bottom-color:currentColor}
+.closing-tag{display:inline-block;margin-left:8px}
+
+.others-h{margin:8px 0 0;font-weight:400}
+footer{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:16px;max-width:none}
+footer p{margin:0;max-width:72ch}
+
+@media (max-width:640px){
+  .search button{padding:0 16px}
+  .thread > summary{padding:16px 0}
+  .ttl{font-size:20px}
+  .letter{grid-template-columns:minmax(0,1fr);gap:2px}
+  .letter .when{padding:0 0 0 24px;border-left:1px solid var(--line-strong)}
+  .letter .body{padding-bottom:4px}
+  .letter .body::before{top:-17px}
+  .letter:last-child .body{border-left-color:transparent}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="bar">
+    <a href="/" class="name">Prem Doshi</a>
+    <span class="mono muted">SEC comment letters</span>
+  </header>
+
+  <section class="intro">
+    <h1>SEC comment letters</h1>
+    <p class="lede">When the SEC reviews a company's filing, its staff sends letters with questions and the company writes back. Look up a company to read every exchange, one thread per review.</p>
+    <form class="search" id="form" role="search">
+      <label for="q" class="mono" hidden>Ticker or company name</label>
+      <input id="q" name="q" type="search" placeholder="Ticker or company name" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" required maxlength="80" aria-label="Ticker or company name">
+      <button type="submit" id="go">Look up</button>
+    </form>
+    <div class="tries mono"><span class="muted">Try</span>
+      <button type="button" data-q="AAPL">AAPL</button>
+      <button type="button" data-q="TSLA">TSLA</button>
+      <button type="button" data-q="NFLX">NFLX</button>
+      <button type="button" data-q="Peloton">Peloton</button>
+    </div>
+  </section>
+
+  <div class="status" id="status" aria-live="polite"></div>
+  <main id="result"></main>
+
+  <footer class="mono muted">
+    <p>Letters and dates come straight from SEC EDGAR, and the previews are the first lines of each letter's own text. SEC posts letters at least 20 business days after a review ends, so a review that is still going on won't show up here yet.</p>
+    <p><a href="/">premdoshi.com</a></p>
+  </footer>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------------- dates ---------------- */
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const parts = iso => iso.split('-').map(Number);
+const fmtDate = iso => { if (!iso) return ''; const [y,m,d] = parts(iso); return `${MON[m-1]} ${d}, ${y}`; };
+const fmtRange = (a, b) => {
+  if (a === b) return fmtDate(a);
+  const [ya,ma,da] = parts(a), [yb] = parts(b);
+  return ya === yb ? `${MON[ma-1]} ${da} – ${fmtDate(b)}` : `${fmtDate(a)} – ${fmtDate(b)}`;
+};
+const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const MONTH_RE = /\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.?\s+(\d{1,2}),?\s+((?:19|20)\d{2})\b/gi;
+const monthIndex = m => 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m.slice(0,3).toLowerCase()) / 3;
+function isoDates(s) {
+  const out = new Set();
+  for (const m of s.matchAll(MONTH_RE)) out.add(`${m[3]}-${String(monthIndex(m[1]) + 1).padStart(2,'0')}-${m[2].padStart(2,'0')}`);
+  return out;
+}
+const shortMonths = s => s.replace(MONTH_RE, (all, mo, d, y) => `${MON[monthIndex(mo)]} ${d}, ${y}`);
+
+/* ---------------- reading PDFs (older SEC letters have no text version) ---------------- */
+const PDFText = (() => {
+  const latin = new TextDecoder('latin1');
+  const win = Array.from({length:256}, (_, b) => new TextDecoder('windows-1252').decode(Uint8Array.of(b)));
+  const GLYPH = {space:' ',exclam:'!',quotedbl:'"',numbersign:'#',dollar:'$',percent:'%',ampersand:'&',quotesingle:"'",quoteright:'’',quoteleft:'‘',
+    quotedblleft:'“',quotedblright:'”',parenleft:'(',parenright:')',asterisk:'*',plus:'+',comma:',',hyphen:'-',minus:'-',period:'.',slash:'/',
+    zero:'0',one:'1',two:'2',three:'3',four:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9',colon:':',semicolon:';',less:'<',equal:'=',
+    greater:'>',question:'?',at:'@',bracketleft:'[',backslash:'\\',bracketright:']',underscore:'_',braceleft:'{',bar:'|',braceright:'}',
+    endash:'–',emdash:'—',bullet:'•',section:'§',fi:'fi',fl:'fl',ff:'ff',ffi:'ffi',ffl:'ffl',ellipsis:'…',registered:'®',copyright:'©',
+    trademark:'™',degree:'°',nbspace:' ',dagger:'†',paragraph:'¶',quotesinglbase:'‚',quotedblbase:'„'};
+  const glyph = n => GLYPH[n] ?? (n.length === 1 ? n : (/^uni([0-9A-Fa-f]{4})$/.exec(n) ? String.fromCharCode(parseInt(n.slice(3), 16)) : ''));
+
+  async function inflate(bytes) {
+    const run = async fmt => {
+      const ds = new DecompressionStream(fmt);
+      const w = ds.writable.getWriter(); w.write(bytes).catch(() => {}); w.close().catch(() => {});
+      const r = ds.readable.getReader(); const out = []; let n = 0;
+      try { for (;;) { const {done, value} = await r.read(); if (done) break; out.push(value); n += value.length; } } catch (e) { /* keep what decoded */ }
+      const all = new Uint8Array(n); let o = 0; for (const p of out) { all.set(p, o); o += p.length; } return all;
+    };
+    try { return await run((bytes[0] & 0x0f) === 8 ? 'deflate' : 'deflate-raw'); } catch (e) { return new Uint8Array(0); }
+  }
+
+  // Raw value of /Key in a dictionary string: a nested dict, array, reference, name or number.
+  function val(dict, key) {
+    const m = new RegExp('/' + key + '(?![A-Za-z0-9])\\s*').exec(dict);
+    if (!m) return null;
+    const i = m.index + m[0].length;
+    if (dict.startsWith('<<', i)) {
+      let depth = 0, j = i;
+      while (j < dict.length) {
+        if (dict.startsWith('<<', j)) { depth++; j += 2; continue; }
+        if (dict.startsWith('>>', j)) { depth--; j += 2; if (!depth) break; continue; }
+        j++;
+      }
+      return dict.slice(i, j);
+    }
+    if (dict[i] === '[') { const j = dict.indexOf(']', i); return dict.slice(i, j < 0 ? dict.length : j + 1); }
+    const ref = /^(\d+)\s+(\d+)\s+R/.exec(dict.slice(i, i + 30));
+    if (ref) return ref[0];
+    const tok = /^(\/[^\s/<>[\]()]+|[^\s/<>[\]()]+)/.exec(dict.slice(i, i + 80));
+    return tok ? tok[0] : null;
+  }
+
+  function* tokens(c) {
+    const n = c.length; let i = 0;
+    const delim = ch => ' \n\r\t\f\0/[]()<>{}%'.includes(ch);
+    while (i < n) {
+      const ch = c[i];
+      if (ch === ' ' || ch === '\n' || ch === '\r' || ch === '\t' || ch === '\f' || ch === '\0') { i++; continue; }
+      if (ch === '%') { while (i < n && c[i] !== '\n' && c[i] !== '\r') i++; continue; }
+      if (ch === '(') {
+        let depth = 1, j = i + 1, out = '';
+        while (j < n && depth) {
+          const d = c[j];
+          if (d === '\\') {
+            const e = c[j + 1];
+            if (e >= '0' && e <= '7') { let k = j + 1, oct = ''; while (k < j + 4 && c[k] >= '0' && c[k] <= '7') oct += c[k++]; out += String.fromCharCode(parseInt(oct, 8) & 255); j = k; continue; }
+            if (e === '\r' || e === '\n') { j += 2; if (e === '\r' && c[j] === '\n') j++; continue; }
+            out += ({n:'\n', r:'\r', t:'\t', b:'\b', f:'\f'})[e] ?? e; j += 2; continue;
+          }
+          if (d === '(') depth++;
+          else if (d === ')' && !--depth) { j++; break; }
+          out += d; j++;
+        }
+        yield {t:'str', v:out}; i = j; continue;
+      }
+      if (ch === '<') {
+        if (c[i + 1] === '<') { yield {t:'op', v:'<<'}; i += 2; continue; }
+        const j = c.indexOf('>', i); let h = c.slice(i + 1, j < 0 ? n : j).replace(/\s+/g, ''); if (h.length % 2) h += '0';
+        let out = ''; for (let k = 0; k < h.length; k += 2) out += String.fromCharCode(parseInt(h.substr(k, 2), 16));
+        yield {t:'str', v:out}; i = j < 0 ? n : j + 1; continue;
+      }
+      if (ch === '>' && c[i + 1] === '>') { yield {t:'op', v:'>>'}; i += 2; continue; }
+      if (ch === '[' || ch === ']') { yield {t:ch}; i++; continue; }
+      if (ch === '/') { let j = i + 1; while (j < n && !delim(c[j])) j++; yield {t:'name', v:c.slice(i + 1, j)}; i = j; continue; }
+      if ((ch >= '0' && ch <= '9') || ch === '-' || ch === '+' || ch === '.') {
+        let j = i + 1; while (j < n && ((c[j] >= '0' && c[j] <= '9') || c[j] === '.')) j++;
+        yield {t:'num', v:parseFloat(c.slice(i, j)) || 0}; i = j; continue;
+      }
+      let j = i; while (j < n && !delim(c[j])) j++;
+      if (j === i) { i++; continue; }
+      const op = c.slice(i, j); i = j;
+      if (op === 'BI') { const e = c.indexOf('EI', i); i = e < 0 ? n : e + 2; continue; }
+      yield {t:'op', v:op};
+    }
+  }
+
+  const mul = (a, b) => [a[0]*b[0] + a[1]*b[2], a[0]*b[1] + a[1]*b[3], a[2]*b[0] + a[3]*b[2], a[2]*b[1] + a[3]*b[3],
+    a[4]*b[0] + a[5]*b[2] + b[4], a[4]*b[1] + a[5]*b[3] + b[5]];
+
+  async function extract(buf) {
+    const s = latin.decode(buf);
+    const objs = new Map();
+    const objRe = /(\d+)\s+(\d+)\s+obj\b/g;
+    let m;
+    while ((m = objRe.exec(s))) {
+      const start = m.index + m[0].length;
+      const end0 = s.indexOf('endobj', start);
+      const sm = /stream\r?\n/g; sm.lastIndex = start;
+      const st = sm.exec(s);
+      let next;
+      if (st && (end0 < 0 || st.index < end0)) {
+        const dict = s.slice(start, st.index), ds = st.index + st[0].length;
+        const len = /\/Length\s+(\d+)\b(?!\s+\d+\s+R)/.exec(dict);
+        let de = len ? ds + Number(len[1]) : -1;
+        if (de < 0 || !s.slice(de, de + 24).includes('endstream')) de = s.indexOf('endstream', ds);
+        if (de < 0) de = s.length;
+        objs.set(Number(m[1]), {dict, ds, de});
+        next = s.indexOf('endobj', de);
+      } else {
+        objs.set(Number(m[1]), {dict: s.slice(start, end0 < 0 ? s.length : end0)});
+        next = end0;
+      }
+      objRe.lastIndex = next < 0 ? s.length : next;
+    }
+    const data = async o => {
+      if (o.data) return o.data;
+      let b = buf.subarray(o.ds, o.de);
+      if (/\/FlateDecode/.test(o.dict)) b = await inflate(b);
+      else if (/\/Filter/.test(o.dict)) b = new Uint8Array(0);
+      return (o.data = b);
+    };
+    // Objects packed inside object streams
+    for (const o of [...objs.values()]) {
+      if (o.ds == null || !/\/Type\s*\/ObjStm/.test(o.dict)) continue;
+      const d = latin.decode(await data(o));
+      const N = Number((/\/N\s+(\d+)/.exec(o.dict) || [])[1] || 0), first = Number((/\/First\s+(\d+)/.exec(o.dict) || [])[1] || 0);
+      const nums = d.slice(0, first).trim().split(/\s+/).map(Number);
+      for (let i = 0; i < N; i++) {
+        const on = nums[2*i], off = nums[2*i + 1], nx = i + 1 < N ? nums[2*i + 3] : d.length - first;
+        if (!objs.has(on)) objs.set(on, {dict: d.slice(first + off, first + nx)});
+      }
+    }
+    const deref = v => { if (v == null) return null; const r = /^(\d+)\s+\d+\s+R/.exec(v); return r ? objs.get(Number(r[1])) || null : {dict: v}; };
+
+    // Pages in reading order
+    const pages = [];
+    const walk = (node, res, depth) => {
+      if (!node || depth > 24 || pages.length >= 12) return;
+      const r = val(node.dict, 'Resources') ?? res;
+      if (/\/Type\s*\/Pages\b/.test(node.dict)) {
+        for (const k of (val(node.dict, 'Kids') || '').matchAll(/(\d+)\s+\d+\s+R/g)) walk(objs.get(Number(k[1])), r, depth + 1);
+      } else pages.push({node, res: r});
+    };
+    const catalog = [...objs.values()].find(o => /\/Type\s*\/Catalog/.test(o.dict));
+    if (catalog) walk(deref(val(catalog.dict, 'Pages')), null, 0);
+    if (!pages.length) for (const o of objs.values()) if (/\/Type\s*\/Page(?![s\w])/.test(o.dict) && pages.length < 12) pages.push({node: o, res: val(o.dict, 'Resources')});
+
+    const fontCache = new Map();
+    const hexU = h => { if (h.length <= 2) return String.fromCharCode(parseInt(h || '0', 16)); let out = ''; for (let i = 0; i + 4 <= h.length; i += 4) out += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return out; };
+    async function fontInfo(num) {
+      if (fontCache.has(num)) return fontCache.get(num);
+      const f = {bytes: 1, map: null, enc: null, widths: null, first: 0};
+      fontCache.set(num, f);
+      const o = objs.get(num); if (!o) return f;
+      const d = o.dict;
+      if (/\/Subtype\s*\/Type0/.test(d)) f.bytes = 2;
+      const tu = deref(val(d, 'ToUnicode'));
+      if (tu && tu.ds != null) {
+        const cm = latin.decode(await data(tu)); const map = new Map();
+        const cs = /begincodespacerange\s*<([0-9a-fA-F]+)>/.exec(cm); if (cs) f.bytes = Math.max(1, cs[1].length / 2);
+        for (const b of cm.matchAll(/beginbfchar([\s\S]*?)endbfchar/g))
+          for (const x of b[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]*)>/g)) map.set(parseInt(x[1], 16), hexU(x[2]));
+        for (const b of cm.matchAll(/beginbfrange([\s\S]*?)endbfrange/g))
+          for (const x of b[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(<[0-9a-fA-F]*>|\[[^\]]*\])/g)) {
+            const lo = parseInt(x[1], 16), hi = parseInt(x[2], 16); if (hi - lo > 4096) continue;
+            if (x[3][0] === '[') { const arr = [...x[3].matchAll(/<([0-9a-fA-F]*)>/g)].map(y => hexU(y[1])); for (let c = lo; c <= hi && c - lo < arr.length; c++) map.set(c, arr[c - lo]); }
+            else { const base = x[3].slice(1, -1), head = base.slice(0, -4), last = parseInt(base.slice(-4) || '0', 16); for (let c = lo; c <= hi; c++) map.set(c, hexU(head + (last + c - lo).toString(16).padStart(4, '0'))); }
+          }
+        if (map.size) f.map = map;
+      }
+      if (!f.map) {
+        const enc = win.slice();
+        const eo = deref(val(d, 'Encoding'));
+        const diffs = eo && val(eo.dict, 'Differences');
+        if (diffs) { let code = 0; for (const t of diffs.matchAll(/(\d+)|\/([^\s/[\]]+)/g)) { if (t[1]) code = Number(t[1]); else enc[code++ & 255] = glyph(t[2]); } }
+        f.enc = enc;
+      }
+      const fc = val(d, 'FirstChar'), w = deref(val(d, 'Widths'));
+      if (fc && w) { f.first = Number(fc); f.widths = (w.dict.match(/-?[\d.]+/g) || []).map(Number); }
+      return f;
+    }
+    async function fontsFor(resVal) {
+      const res = deref(resVal); if (!res) return {};
+      const fd = deref(val(res.dict, 'Font')); if (!fd) return {};
+      const out = {};
+      for (const x of fd.dict.matchAll(/\/([^\s/<>[\]()]+)\s+(\d+)\s+\d+\s+R/g)) out[x[1]] = await fontInfo(Number(x[2]));
+      return out;
+    }
+
+    let text = '';
+    for (const page of pages) {
+      const fonts = await fontsFor(page.res);
+      let content = '';
+      for (const r of (val(page.node.dict, 'Contents') || '').matchAll(/(\d+)\s+\d+\s+R/g)) {
+        const o = objs.get(Number(r[1])); if (o && o.ds != null) content += latin.decode(await data(o)) + '\n';
+      }
+      const items = [];
+      let ctm = [1,0,0,1,0,0], stack = [], tm = [1,0,0,1,0,0], lm = tm, font = null, size = 10, lead = 0, tc = 0, tw = 0, th = 1;
+      let ops = [], arr = null;
+      const show = str => {
+        const f = font || {bytes: 1, enc: win};
+        let t = '', w = 0;
+        for (let i = 0; i < str.length; i += f.bytes) {
+          const code = f.bytes === 2 ? (str.charCodeAt(i) << 8) | (str.charCodeAt(i + 1) || 0) : str.charCodeAt(i);
+          const ch = f.map ? (f.map.get(code) ?? '') : (f.enc || win)[code & 255] || '';
+          t += ch;
+          const gw = f.widths && code >= f.first && f.widths[code - f.first] != null ? f.widths[code - f.first] / 1000 : 0.5;
+          w += (gw * size + tc + (ch === ' ' ? tw : 0)) * th;
+        }
+        const g = mul(tm, ctm);
+        const scale = Math.hypot(g[0], g[1]) || 1;
+        items.push({x: g[4], y: g[5], s: t, h: Math.abs(size * (Math.hypot(g[2], g[3]) || 1)) || 10, w: w * scale});
+        tm = mul([1,0,0,1,w,0], tm);
+      };
+      for (const tk of tokens(content)) {
+        if (tk.t === '[') { arr = []; continue; }
+        if (tk.t === ']') { ops.push(arr || []); arr = null; continue; }
+        if (tk.t !== 'op') { (arr || ops).push(tk.v); continue; }
+        const o = ops; ops = [];
+        switch (tk.v) {
+          case 'q': stack.push(ctm); break;
+          case 'Q': ctm = stack.pop() || ctm; break;
+          case 'cm': if (o.length >= 6) ctm = mul(o.slice(-6), ctm); break;
+          case 'BT': tm = lm = [1,0,0,1,0,0]; break;
+          case 'Tf': font = fonts[o[0]] || null; size = Number(o[1]) || size; break;
+          case 'TD': lead = -(o[1] || 0); // falls through
+          case 'Td': lm = mul([1,0,0,1,o[0] || 0,o[1] || 0], lm); tm = lm; break;
+          case 'Tm': if (o.length >= 6) tm = lm = o.slice(-6); break;
+          case 'T*': lm = mul([1,0,0,1,0,-lead], lm); tm = lm; break;
+          case 'TL': lead = o[0] || 0; break;
+          case 'Tc': tc = o[0] || 0; break;
+          case 'Tw': tw = o[0] || 0; break;
+          case 'Tz': th = (o[0] ?? 100) / 100; break;
+          case 'Tj': if (typeof o[0] === 'string') show(o[0]); break;
+          case "'": lm = mul([1,0,0,1,0,-lead], lm); tm = lm; if (typeof o[0] === 'string') show(o[0]); break;
+          case '"': tw = o[0] || 0; tc = o[1] || 0; lm = mul([1,0,0,1,0,-lead], lm); tm = lm; if (typeof o[2] === 'string') show(o[2]); break;
+          case 'TJ':
+            for (const e of (Array.isArray(o[0]) ? o[0] : [])) {
+              if (typeof e === 'string') show(e);
+              else tm = mul([1,0,0,1,-e / 1000 * size * th,0], tm);
+            }
+            break;
+        }
+      }
+      let out = '', last = null;
+      for (const it of items) {
+        if (!it.s) continue;
+        if (last && Math.abs(it.y - last.y) > Math.max(2, last.h * 0.5)) out += (last.y - it.y > last.h * 1.9 ? '\n\n' : '\n');
+        else if (last) { const gap = it.x - (last.x + last.w); if (gap > last.h * 0.15 && !/\s$/.test(out) && !/^\s/.test(it.s)) out += ' '; }
+        out += it.s; last = it;
+      }
+      text += out + '\n\n';
+    }
+    return text.replace(/[\u0000-\u0008\u000b\u000e-\u001f]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  return { extract: async buf => { try { return await extract(buf); } catch (e) { return ''; } } };
+})();
+
+/* ---------------- reading a letter ---------------- */
+const CLOSE_RE = /\b(completed|concluded) (its|our|the) review\b|\bno further comments\b|\bdo(es)? not have any (further|additional) comments\b|\bhave no (further|additional) comments\b|\bhave not reviewed and will not review\b/i;
+const SALUTE_RE = /\b(Dear\s[^:;,]{2,90}[:;,]|Ladies and Gentlemen\s*[:,;]|Gentlemen\s*:|To Whom It May Concern\s*:)\s*/i;
+const SIGNOFF_RE = /^(Sincerely|Very truly yours|Respectfully( submitted)?|Best regards|Kind regards|Regards|Yours truly|Truly yours|Yours sincerely|Cordially)\b/i;
+
+function normForm(f) {
+  f = f.toUpperCase().replace(/\/A$/, '').replace(/\s+/g, '');
+  if (/14A$/.test(f)) return '14A';
+  if (/^10-?K/.test(f)) return '10-K';
+  if (/^10-?Q/.test(f)) return '10-Q';
+  return f;
+}
+
+function readRe(flat) {
+  const m = /(?:^|[^A-Za-z])R[Ee]\s*:\s*/.exec(flat.slice(0, 4000));
+  if (!m) return '';
+  const rest = flat.slice(m.index + m[0].length);
+  const end = rest.search(/\b(Dear\s|Ladies and Gentlemen|Gentlemen:|To Whom It May Concern|On behalf of)/);
+  return rest.slice(0, end > 0 ? Math.min(end, 700) : 360).trim();
+}
+
+function keyFromRe(re) {
+  const forms = new Set(), fileNos = new Set();
+  for (const m of re.matchAll(/\bForms?\s+([0-9]{1,2}-[A-Z]{1,3}|[A-Z]{1,2}-[0-9]{1,2}|20-F|40-F|DEF ?14A|PRE ?14A|DEFM ?14A|PREM ?14A|1-A|N-[0-9A-Z]+)(\/A)?\b/gi)) forms.add(normForm(m[1]));
+  if (/\bSchedule 14A\b|\bproxy statement\b/i.test(re)) forms.add('14A');
+  for (const m of re.matchAll(/\bSchedule\s+(TO|13E-3|14D-9|14C)\b/gi)) forms.add('SC ' + m[1].toUpperCase());
+  for (const m of re.matchAll(/\b(\d{3}-\d{5,6}(?:-\d{2})?)\b/g)) fileNos.add(m[1]);
+  return { forms, dates: isoDates(re), fileNos };
+}
+
+const LOWER = new Set(['for','the','fiscal','year','years','ended','ending','quarter','quarterly','period','periods','filed','furnished','submitted','on','and','to','of','dated','registration','statement','statements','preliminary','definitive','proxy','annual','report','current','amended','amendment','response','information','no.']);
+function reLabel(re) {
+  let s = re;
+  const i = s.search(/\b(Amendment|Amended|Forms?\b|Registration|Schedule|Preliminary|Definitive|Annual Report|Quarterly Report|Current Report|Proxy|Offering|Post-Effective|Draft|Information Statement|Tender)/i);
+  if (i > 0) s = s.slice(i);
+  s = s.replace(/\bFile\s+Nos?\b.*$/i, '').replace(/\b(Responses?|Letters?|Correspondence|Supplemental responses?)\s+(dated|submitted)\b.*$/i, '')
+       .replace(/\bCIK\b.*$/i, '').replace(/\s+/g, ' ').replace(/[\s,;:.–-]+$/, '').trim();
+  if (!s || s.length < 6) return '';
+  if (s.length > 170) s = s.slice(0, 170).replace(/\s+\S*$/, '') + '…';
+  s = shortMonths(s).split(' ').map((w, k) => (k > 0 && LOWER.has(w.toLowerCase())) ? w.toLowerCase() : w).join(' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function signature(text) {
+  const lines = text.split('\n').map(l => l.trim());
+  let at = -1;
+  for (let i = lines.length - 1; i >= 0; i--) if (SIGNOFF_RE.test(lines[i])) { at = i; break; }
+  if (at < 0) return [];
+  const rest = lines[at].replace(SIGNOFF_RE, '').replace(/^[,.\s]+/, '');
+  return [rest, ...lines.slice(at + 1, at + 14)].map(l => l.replace(/^\/s\/\s*/i, '').replace(/^By:\s*/i, '').trim())
+    .filter(l => l && !/^(\/s\/|_+)$/.test(l));
+}
+const NOT_NAME = /\b(Inc|LLP|LLC|Corp|Corporation|Company|Division|Office|Securities|Commission|Page|Bank|Capital|Partners|Officer|President|Chief|Director|Counsel|Secretary|Treasurer|Partner|Vice|Executive|Financial|General|Senior|Group|Holdings|Esq)\b/i;
+const looksLikeName = (s, company = '') => /^[A-Z][A-Za-z.'’-]*(\s+[A-Z][A-Za-z.'’-]*){1,4}$/.test(s) && s.length <= 40 && !NOT_NAME.test(s) && s !== s.toUpperCase()
+  && !String(company).toLowerCase().includes(s.split(/\s+/)[0].toLowerCase());
+
+function analyze(L, info, companyName) {
+  L.kind = info.kind;
+  L.ref = info.ref || '';
+  const head = info.head || '';
+  const flat = head.replace(/\s+/g, ' ').trim();
+  L.re = readRe(flat);
+  const key = keyFromRe(L.re);
+  L.forms = key.forms; L.dates = key.dates; L.fileNos = key.fileNos;
+  // "Dear Ms. A, Ms. B and Mr. C:" ends at the colon; only fall back to a comma when no colon follows closely.
+  let sal = SALUTE_RE.exec(flat);
+  if (sal && /^Dear/i.test(sal[0]) && sal[0].trim().endsWith(',')) {
+    const colon = /^Dear\s[^:;]{2,110}[:;]\s*/i.exec(flat.slice(sal.index));
+    if (colon) sal = { index: sal.index, 0: colon[0] };
+  }
+  let body = sal ? flat.slice(sal.index + sal[0].length) : (L.re ? flat.slice(flat.indexOf(L.re) + L.re.length) : flat);
+  body = body.replace(/^[\s:;,.-]+/, '');
+  L.excerpt = body.length > 420 ? body.slice(0, 420).replace(/\s+\S*$/, '') + '…' : body;
+  if (!/[A-Za-z]{3}/.test(L.excerpt)) L.excerpt = '';
+  L.closing = L.form === 'UPLOAD' && CLOSE_RE.test(body.slice(0, 900));
+  const sig = signature(info.tail || head);
+  if (L.form === 'UPLOAD') {
+    const oi = sig.findIndex(l => /^(Office of|AD Office)\b/i.test(l));
+    let office = oi < 0 ? '' : sig[oi];
+    // Office names can wrap onto the next lines; skip page headers ("March 1, 2019 Page 2") in between.
+    for (let k = oi + 1; office && k < oi + 6 && /(\b(of|and)|&|,)$/i.test(office) && sig[k]; k++) {
+      if (/\bPage \d+\b|FirstName|LastName/i.test(sig[k]) || isoDates(sig[k]).size || sig[k].toLowerCase() === String(companyName).toLowerCase()) continue;
+      office += ' ' + sig[k];
+    }
+    if (!office) office = (/\b(Office of [A-Z][A-Za-z,& -]{3,60}?)(?=\s{2,}|\s+cc:|\s*$)/.exec((info.tail || head).replace(/\n/g, '  ')) || [])[1];
+    const person = sig.find(s => looksLikeName(s));
+    L.who = 'SEC staff'; L.whoDetail = office ? office.trim() : (person || 'Division of Corporation Finance');
+  } else {
+    const person = sig.find(s => looksLikeName(s, companyName));
+    L.who = companyName; L.whoDetail = person || '';
+  }
+}
+
+/* ---------------- grouping letters into reviews ---------------- */
+function indexLabel(acc, index) {
+  const e = index[acc]; if (!e) return '';
+  const [form, filed, period] = e;
+  if (/^(10-K|10-KT|10-K405|20-F|40-F|11-K|N-CSR)(\/A)?$/.test(form) && period) return `Form ${form} for fiscal year ended ${fmtDate(period)}`;
+  if (/^10-Q(\/A)?$/.test(form) && period) return `Form ${form} for quarter ended ${fmtDate(period)}`;
+  return `Form ${form} filed ${fmtDate(filed)}`;
+}
+
+function buildThreads(letters, index) {
+  for (const L of letters) {
+    // The SEC header names the filing under review; fold its form and dates into the letter's key.
+    const e = L.ref && index[L.ref];
+    if (e) { L.forms.add(normForm(e[0])); if (e[1]) L.dates.add(e[1]); if (e[2]) L.dates.add(e[2]); }
+    L.hasKey = !!(L.ref || L.forms.size);
+  }
+  const asc = letters.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const threads = [], others = [];
+  const add = (t, L) => {
+    t.letters.push(L); t.last = L.date;
+    if (L.ref) t.refs.add(L.ref);
+    L.forms.forEach(x => t.forms.add(x)); L.dates.forEach(x => t.dates.add(x)); L.fileNos.forEach(x => t.fileNos.add(x));
+    if (L.closing) t.closed = true;
+  };
+  const start = L => { const t = {letters: [], refs: new Set(), forms: new Set(), dates: new Set(), fileNos: new Set(), closed: false, first: L.date, last: L.date}; threads.push(t); add(t, L); };
+  const overlap = (a, b) => { for (const x of a) if (b.has(x)) return true; return false; };
+  const score = (t, L) => {
+    if (L.ref && t.refs.has(L.ref)) return 100;
+    // A 333- number identifies one registration statement: different numbers mean different reviews.
+    const lReg = [...L.fileNos].filter(f => f.startsWith('333-')), tReg = [...t.fileNos].filter(f => f.startsWith('333-'));
+    if (lReg.length && tReg.length && !lReg.some(f => t.fileNos.has(f))) return 0;
+    let s = 0;
+    const formsMatch = overlap(L.forms, t.forms), datesMatch = overlap(L.dates, t.dates);
+    if (formsMatch && datesMatch) s += 50;
+    else if (formsMatch && (!L.dates.size || !t.dates.size)) s += 20;
+    else if (datesMatch) s += 15;
+    for (const f of L.fileNos) if (t.fileNos.has(f)) s += f.startsWith('333-') ? 40 : 5;
+    return s;
+  };
+  const compatible = (t, L) => {
+    if (L.forms.size && t.forms.size && !overlap(L.forms, t.forms)) return false;
+    const reg = [...L.fileNos].filter(f => f.startsWith('333-'));
+    if (reg.length && t.fileNos.size && !reg.some(f => t.fileNos.has(f))) return false;
+    return true;
+  };
+  for (const L of asc) {
+    const open = threads.filter(t => !t.closed && days(t.last, L.date) <= 400);
+    let best = null, bestScore = 0;
+    for (const t of open) { const s = score(t, L); if (s > bestScore || (s === bestScore && s > 0 && t.last > best.last)) { best = t; bestScore = s; } }
+    const recent = open.filter(t => compatible(t, L)).sort((a, b) => b.last.localeCompare(a.last))[0];
+    if (best && bestScore >= 20) add(best, L);
+    else if (L.form === 'UPLOAD') {
+      if (!L.hasKey && recent && days(recent.last, L.date) <= 150) add(recent, L);
+      else start(L);
+    } else if (recent && days(recent.last, L.date) <= 120) add(recent, L);
+    else {
+      // e.g. a request to speed up a registration statement the SEC has just cleared
+      const reg = [...L.fileNos].filter(f => f.startsWith('333-'));
+      const done = threads.filter(t => t.closed && days(t.last, L.date) <= 90 && reg.some(f => t.fileNos.has(f)))
+        .sort((a, b) => b.last.localeCompare(a.last))[0];
+      if (done) add(done, L); else others.push(L);
+    }
+  }
+  for (const t of threads) {
+    const firstSec = t.letters.find(L => L.form === 'UPLOAD');
+    let label = '';
+    for (const L of [firstSec, ...t.letters]) { if (L && L.ref && (label = indexLabel(L.ref, index))) break; }
+    if (!label) for (const L of [firstSec, ...t.letters]) { if (L && L.re && (label = reLabel(L.re))) break; }
+    t.label = label;
+  }
+  threads.sort((a, b) => b.first.localeCompare(a.first) || b.last.localeCompare(a.last));
+  others.sort((a, b) => b.date.localeCompare(a.date));
+  return { threads, others };
+}
+
+/* ---------------- talking to the API ---------------- */
+class ApiError extends Error { constructor(msg, kind, status) { super(msg); this.kind = kind; this.status = status; } }
+async function api(path, as = 'json') {
+  let r;
+  try { r = await fetch(path, { signal: AbortSignal.timeout(45000) }); }
+  catch (e) { throw new ApiError('The request timed out or the connection dropped.', 'network'); }
+  if (as === 'buf' && r.ok) return new Uint8Array(await r.arrayBuffer());
+  let body = null; try { body = await r.json(); } catch (e) {}
+  if (!r.ok) throw new ApiError(body && body.message || `Request failed (${r.status}).`, body && body.error || 'server', r.status);
+  return body;
+}
+
+/* ---------------- page state and rendering ---------------- */
+let run = 0;
+const status = $('status'), result = $('result'), input = $('q'), go = $('go');
+
+function setBusy(b) { go.disabled = b; input.setAttribute('aria-busy', b ? 'true' : 'false'); }
+function showProgress(text, frac) {
+  status.innerHTML = `<div class="mono">${esc(text)}</div><div class="track"><div class="fill" style="width:${Math.round((frac || 0) * 100)}%"></div></div>`;
+}
+function showNote(title, text, retry) {
+  status.innerHTML = '';
+  result.innerHTML = `<div class="note" role="alert"><h2>${esc(title)}</h2><p>${esc(text)}</p>${retry ? '<button class="textbtn mono" type="button" id="retry">Try again</button>' : ''}</div>`;
+  if (retry) $('retry').onclick = retry;
+}
+
+async function lookup(q, push = true) {
+  q = q.trim();
+  if (!q) return;
+  const my = ++run;
+  input.value = q;
+  if (push) history.pushState({q}, '', `?q=${encodeURIComponent(q)}`);
+  document.title = `${q} · SEC comment letters`;
+  setBusy(true);
+  result.innerHTML = '';
+  showProgress(`Looking up ${q}…`, 0.02);
+  let data;
+  try {
+    data = await api(`/api/sec/company?q=${encodeURIComponent(q)}`);
+  } catch (e) {
+    if (my !== run) return;
+    setBusy(false);
+    if (e.kind === 'not_found') return showNote(`No company found for “${q}”`, 'Check the ticker, or try the company’s name. This covers companies that file with the SEC and have a current ticker or name on EDGAR.');
+    if (e.kind === 'sec_unavailable' || e.kind === 'network') return showNote('SEC isn’t answering right now', `${e.message} EDGAR is sometimes slow or down for maintenance. Try again in a minute.`, () => lookup(q, false));
+    return showNote('Something went wrong', e.message, () => lookup(q, false));
+  }
+  if (my !== run) return;
+  if (data.choices) {
+    setBusy(false); status.innerHTML = '';
+    result.innerHTML = `<div class="note"><h2>A few companies match “${esc(q)}”</h2><p>Pick one.</p></div>
+      <div class="choices" style="margin-top:16px">${data.choices.map(c => `<button type="button" data-q="${esc(c.ticker || c.cik)}"><span class="cn">${esc(c.name)}</span><span class="mono muted">${esc(c.ticker)}</span></button>`).join('')}</div>`;
+    result.querySelectorAll('[data-q]').forEach(b => b.onclick = () => lookup(b.dataset.q));
+    return;
+  }
+  document.title = `${data.name} · SEC comment letters`;
+  if (!data.letters.length) {
+    setBusy(false); status.innerHTML = '';
+    result.innerHTML = companyHead(data, 0, 0) + `<div class="note" style="margin-top:24px"><h2>No comment letters on EDGAR</h2><p>${esc(data.name)} has no SEC comment letters or responses on EDGAR. Either the SEC hasn’t reviewed its filings with comments, or the letters aren’t public yet.</p></div>`;
+    return;
+  }
+  try {
+    await loadLetters(data, my);
+  } catch (e) {
+    if (my !== run) return;
+    setBusy(false);
+    showNote('Something went wrong reading these letters', 'Try again, or open the company’s filings on sec.gov.', () => lookup(q, false));
+  }
+}
+
+async function loadLetters(data, my) {
+  const letters = data.letters.map(x => ({...x}));
+  const byAcc = new Map(letters.map(L => [L.acc, L]));
+  const total = letters.length;
+  let done = 0;
+  const failed = [];
+  const tick = () => showProgress(`Reading ${total} letter${total === 1 ? '' : 's'} from SEC… ${done} of ${total}`, 0.05 + 0.95 * done / total);
+  tick();
+  const pdfs = [];
+  for (let i = 0; i < letters.length; i += 8) {
+    const batch = letters.slice(i, i + 8);
+    let res;
+    for (let attempt = 0; attempt < 2 && !res; attempt++) {
+      try { res = await api(`/api/sec/letters?cik=${data.cik}&a=${batch.map(L => L.acc).join(',')}`); }
+      catch (e) { if (attempt) res = { letters: batch.map(L => ({acc: L.acc, error: e.message})) }; else await new Promise(r => setTimeout(r, 1500)); }
+      if (my !== run) return;
+    }
+    for (const info of res.letters) {
+      const L = byAcc.get(info.acc); if (!L) continue;
+      if (info.error) { failed.push(L); L.failed = true; analyze(L, {}, data.name); done++; continue; }
+      if (info.kind === 'pdf') { pdfs.push([L, info]); continue; }
+      analyze(L, info, data.name); done++;
+    }
+    tick();
+  }
+  // PDFs after the text letters, so the decoded copies are already cached on the server.
+  for (const [L, info] of pdfs) {
+    let text = '';
+    try { text = await PDFText.extract(await api(`/api/sec/pdf?cik=${data.cik}&a=${L.acc}&name=${encodeURIComponent(info.file || L.doc)}`, 'buf')); }
+    catch (e) { failed.push(L); L.failed = true; }
+    if (my !== run) return;
+    const usable = (text.match(/[A-Za-z]/g) || []).length > 60;
+    analyze(L, usable ? {...info, head: text.slice(0, 6000), tail: text.length > 6000 ? text.slice(-2500) : ''} : info, data.name);
+    if (!usable && !L.failed) L.scanned = true;
+    done++; tick();
+  }
+  setBusy(false);
+  status.innerHTML = '';
+  render(data, letters, failed);
+}
+
+function companyHead(data, nThreads, nLetters, span) {
+  const facts = [`CIK ${data.cik}`, data.tickers.join(', '), data.exchanges.join(', ')].filter(Boolean);
+  const counts = nLetters ? `<div class="facts mono">${nThreads} review${nThreads === 1 ? '' : 's'} · ${nLetters} letter${nLetters === 1 ? '' : 's'}${span ? ` · ${span}` : ''}</div>` : '';
+  return `<section class="company"><h2>${esc(data.name)}</h2><div class="facts mono muted">${facts.map(esc).join('<span aria-hidden="true">·</span>')}</div>${counts}</section>`;
+}
+
+function letterHtml(L, cik) {
+  const url = `https://www.sec.gov/Archives/edgar/data/${cik}/${L.acc.replace(/-/g, '')}/${L.doc || L.acc + '.txt'}`;
+  let excerpt;
+  if (L.failed) excerpt = `<p class="excerpt missing">SEC didn’t send this letter’s text in time. The original is linked below.</p>`;
+  else if (L.scanned) excerpt = `<p class="excerpt missing">This letter is a scanned image, so there’s no text to preview.</p>`;
+  else if (!L.excerpt) excerpt = `<p class="excerpt missing">No text preview for this letter.</p>`;
+  else excerpt = `<p class="excerpt">${esc(L.excerpt)}</p>`;
+  const kind = L.form === 'UPLOAD' ? 'sec' : 'co';
+  return `<li class="letter ${kind}">
+    <div class="when mono">${fmtDate(L.date)}</div>
+    <div class="body">
+      <div class="who">${esc(L.who)}${L.whoDetail ? ` <span>· ${esc(L.whoDetail)}</span>` : ''}${L.closing ? '<span class="mono closing-tag">· closing letter</span>' : ''}</div>
+      ${excerpt}
+      <a class="src mono" href="${esc(url)}" target="_blank" rel="noopener">Original on sec.gov →</a>
+    </div>
+  </li>`;
+}
+
+function render(data, letters, failed) {
+  const { threads, others } = buildThreads(letters, data.index || {});
+  const years = letters.map(L => L.date.slice(0, 4)).sort();
+  const span = years.length ? (years[0] === years[years.length - 1] ? years[0] : `${years[0]} to ${years[years.length - 1]}`) : '';
+  let html = companyHead(data, threads.length, letters.length, span);
+  if (failed.length) html += `<p class="warn mono" style="margin-top:16px">SEC didn’t answer for ${failed.length} letter${failed.length === 1 ? '' : 's'}, so ${failed.length === 1 ? 'it has' : 'they have'} no preview and the grouping may be off. <button class="textbtn mono" type="button" id="again">Try again</button></p>`;
+  html += `<div class="threads" style="margin-top:28px">`;
+  threads.forEach((t, i) => {
+    const n = t.letters.length, d = days(t.first, t.last);
+    html += `<details class="thread"${i < 3 ? ' open' : ''}>
+      <summary>
+        <h3 class="ttl">${esc(t.label || 'Filing not named in the letters')}</h3>
+        <span class="toggle" aria-hidden="true"></span>
+        <div class="tmeta mono muted">
+          <span>${fmtRange(t.first, t.last)}</span>
+          <span>${n} letter${n === 1 ? '' : 's'}${d > 0 ? ` over ${d} day${d === 1 ? '' : 's'}` : ''}</span>
+          <span class="state${t.closed ? ' closed' : ''}"><i></i>${t.closed ? 'Closed by SEC' : 'No closing letter on EDGAR'}</span>
+        </div>
+      </summary>
+      <ol class="letters">${t.letters.map(L => letterHtml(L, data.cik)).join('')}</ol>
+    </details>`;
+  });
+  html += `</div>`;
+  if (!threads.length) html += `<div class="note" style="margin-top:24px"><h2>No SEC reviews found</h2><p>EDGAR only has letters from ${esc(data.name)} to the SEC, with no SEC comment letters to group them under. They are listed below.</p></div>`;
+  if (others.length) {
+    html += `<details class="thread"${threads.length ? '' : ' open'} style="margin-top:32px">
+      <summary>
+        <h3 class="ttl">Company letters outside a review</h3>
+        <span class="toggle" aria-hidden="true"></span>
+        <div class="tmeta mono muted"><span>${others.length} letter${others.length === 1 ? '' : 's'}</span><span>Letters with no matching SEC letter on EDGAR, such as requests to speed up a registration</span></div>
+      </summary>
+      <ol class="letters">${others.map(L => letterHtml(L, data.cik)).join('')}</ol>
+    </details>`;
+  }
+  result.innerHTML = html;
+  if (failed.length) $('again').onclick = () => lookup(input.value, false);
+}
+
+$('form').addEventListener('submit', e => { e.preventDefault(); input.blur(); lookup(input.value); });
+document.querySelectorAll('.tries [data-q]').forEach(b => b.addEventListener('click', () => lookup(b.dataset.q)));
+window.addEventListener('popstate', () => { const q = new URLSearchParams(location.search).get('q'); if (q) lookup(q, false); else { run++; result.innerHTML = ''; status.innerHTML = ''; input.value = ''; setBusy(false); } });
+{ const q = new URLSearchParams(location.search).get('q'); if (q) lookup(q, false); }
+</script>
+</body>
+</html>
