@@ -43,18 +43,18 @@ button,input{font:inherit;color:inherit}
 .muted{opacity:.64}
 
 .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.bar .name{font-weight:600;font-size:18px;letter-spacing:-.01em;text-decoration:none}
+.bar .name{font-weight:600;font-size:18px;text-decoration:none}
 
 .intro{display:flex;flex-direction:column;gap:16px;border-bottom:1px solid var(--line-strong);padding-bottom:28px}
-.intro h1{font-weight:500;font-size:clamp(40px,7vw,80px);line-height:1;letter-spacing:-.03em;margin:0;text-wrap:balance}
+.intro h1{font-weight:400;font-size:clamp(36px,4.6vw,58px);line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}
 .lede{margin:0;font-size:19px;line-height:28px;opacity:.72;max-width:50ch;text-wrap:pretty}
 
 .search{display:flex;gap:8px;margin-top:8px;max-width:560px}
-.search input{flex:1;min-width:0;height:52px;padding:0 16px;font-size:20px;letter-spacing:-.01em;background:color-mix(in srgb,var(--fg) 4%,transparent);
-  border:1px solid var(--line-strong);border-radius:12px;outline:none;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.search input{flex:1;min-width:0;height:52px;padding:0 16px;font-size:20px;background:color-mix(in srgb,var(--fg) 4%,transparent);
+  border:1px solid var(--line-strong);border-radius:10px;outline:none;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
 .search input::placeholder{color:currentColor;opacity:.4}
 .search input:focus{border-color:var(--fg);background:color-mix(in srgb,var(--fg) 2%,transparent)}
-.search button{height:52px;padding:0 22px;border:0;border-radius:12px;background:var(--fg);color:var(--bg);font-weight:500;cursor:pointer;transition:opacity .15s var(--ease)}
+.search button{height:52px;padding:0 24px;border:0;border-radius:10px;background:var(--fg);color:var(--bg);font-weight:500;cursor:pointer;transition:opacity .15s var(--ease)}
 .search button:hover{opacity:.86}
 .search button:disabled{opacity:.5;cursor:default}
 .tries{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
@@ -62,14 +62,14 @@ button,input{font:inherit;color:inherit}
 .tries button:hover{text-decoration-color:currentColor}
 
 /* status and messages */
-.status{display:flex;flex-direction:column;gap:10px}
+.status{display:flex;flex-direction:column;gap:8px}
 .status:empty{display:none}
 .track{height:2px;background:var(--line);border-radius:1px;overflow:hidden;max-width:560px}
 .fill{height:100%;width:0;background:var(--fg);transition:width .3s var(--ease)}
 .note{border-left:2px solid var(--fg);padding:4px 0 4px 16px;display:flex;flex-direction:column;gap:8px;max-width:62ch}
-.note h2{margin:0;font-size:22px;line-height:1.25;font-weight:500;letter-spacing:-.01em}
+.note h2{margin:0;font-size:22px;line-height:1.25;font-weight:500}
 .note p{margin:0}
-.textbtn{align-self:flex-start;border:1px solid var(--line-strong);background:none;border-radius:999px;padding:6px 14px;cursor:pointer}
+.textbtn{align-self:flex-start;border:1px solid var(--line-strong);background:none;border-radius:10px;padding:8px 16px;cursor:pointer}
 .textbtn:hover{border-color:currentColor}
 .choices{display:flex;flex-direction:column;border-top:1px solid var(--line);max-width:620px}
 .choices button{display:flex;justify-content:space-between;gap:16px;align-items:baseline;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 0;cursor:pointer}
@@ -77,17 +77,17 @@ button,input{font:inherit;color:inherit}
 
 /* company */
 .company{display:flex;flex-direction:column;gap:8px}
-.company h2{margin:0;font-weight:500;font-size:clamp(30px,4.6vw,44px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+.company h2{margin:0;font-weight:400;font-size:clamp(30px,4.6vw,44px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
 .facts{display:flex;flex-wrap:wrap;gap:4px 20px}
 .warn{margin:0;max-width:62ch}
 
 /* threads */
 .threads{display:flex;flex-direction:column;border-top:1px solid var(--line-strong)}
 .thread{border-bottom:1px solid var(--line-strong)}
-.thread > summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;padding:20px 0;align-items:start}
+.thread > summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;padding:20px 0;align-items:start}
 .thread > summary::-webkit-details-marker{display:none}
 .thread > summary:hover .ttl{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
-.ttl{margin:0;font-weight:500;font-size:22px;line-height:1.3;letter-spacing:-.01em;text-wrap:pretty}
+.ttl{margin:0;font-weight:500;font-size:22px;line-height:1.3;text-wrap:pretty}
 .tmeta{grid-column:1;display:flex;flex-wrap:wrap;gap:2px 16px}
 .toggle{grid-row:1;grid-column:2;width:28px;height:28px;border:1px solid var(--line-strong);border-radius:50%;position:relative;margin-top:2px}
 .toggle::before,.toggle::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:1.5px;background:currentColor;transform:translate(-50%,-50%);transition:transform .2s var(--ease)}
@@ -98,16 +98,16 @@ button,input{font:inherit;color:inherit}
 .state.closed i{background:currentColor}
 
 .letters{list-style:none;margin:0 0 24px;padding:0;display:flex;flex-direction:column}
-.letter{position:relative;display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 24px;padding:0 0 22px 0}
+.letter{position:relative;display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 24px;padding:0 0 24px 0}
 .letter .when{padding-top:3px}
-.letter .body{position:relative;padding-left:24px;border-left:1px solid var(--line-strong);display:flex;flex-direction:column;gap:6px;padding-bottom:4px}
+.letter .body{position:relative;padding-left:24px;border-left:1px solid var(--line-strong);display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
 .letter:last-child .body{border-left-color:transparent}
 .letter .body::before{content:"";position:absolute;left:-5px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--bg);border:1.5px solid var(--fg)}
 .letter.sec .body::before{background:var(--fg)}
 .who{font-weight:500;font-size:17px;line-height:24px}
 .who span{font-weight:400;opacity:.64}
-.excerpt{margin:0;font-size:16px;line-height:25px;opacity:.82;max-width:64ch;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.excerpt.missing{font-style:italic;opacity:.6}
+.excerpt{margin:0;font-size:16px;line-height:24px;max-width:64ch;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.excerpt.missing{opacity:.64}
 .src{align-self:flex-start;text-decoration:none;border-bottom:1px solid var(--line-strong)}
 .src:hover{border-bottom-color:currentColor}
 .src-open{font-size:16px;line-height:24px;font-weight:500;border-bottom-color:currentColor}
@@ -504,6 +504,66 @@ const NOT_NAME = /\b(Inc|LLP|LLC|Corp|Corporation|Company|Division|Office|Securi
 const looksLikeName = (s, company = '') => /^[A-Z][A-Za-z.'’-]*(\s+[A-Z][A-Za-z.'’-]*){1,4}$/.test(s) && s.length <= 40 && !NOT_NAME.test(s) && s !== s.toUpperCase()
   && !String(company).toLowerCase().includes(s.split(/\s+/)[0].toLowerCase());
 
+// "Dear Ms. A, Ms. B and Mr. C:" ends at the colon; only fall back to a comma when no colon follows closely.
+function salutation(text) {
+  let sal = SALUTE_RE.exec(text);
+  if (sal && /^Dear/i.test(sal[0]) && sal[0].trim().endsWith(',')) {
+    const colon = /^Dear\s[^:;]{2,110}[:;]\s*/i.exec(text.slice(sal.index));
+    if (colon) sal = { index: sal.index, 0: colon[0] };
+  }
+  return sal;
+}
+
+/* Letter previews skip the standard opening. An SEC letter starts at its first numbered comment;
+   a company reply, which usually repeats each comment, starts at its first answer.
+   Returns '' when the letter has no numbered comments, so the preview stays as it was. */
+const PARA = '\u2029';
+const NUM1 = /^(?:Comment\s+(?:No\.?\s*)?)?1\s*[.):](?!\d)\s*(?=\S)/i;
+const NUM1_ALONE = /^(?:Comment\s+(?:No\.?\s*)?)?1\s*[.):]$/i;
+const NUM2 = /^(?:Comment\s+(?:No\.?\s*)?)?2\s*[.):](?!\d)(\s*\S|$)/i;
+const NUM1_INLINE = /(?:^|[\s:;])1\.\s*(?=[A-Z“"])/g;
+const LEADIN = /\b(item|items|note|notes|section|part|rule|no|nos|page|pages|exhibit|schedule|article|step|amendment|annex|appendix|chapter|level|tier|phase)\.?\s*$/i;
+const RESP_LABEL = /^(?:[A-Z][\w.&’'-]*\s+)?(?:Company\s+)?Response(?:\s+to\s+(?:the\s+)?(?:Staff[’']?s?\s+)?Comment(?:\s+No\.?)?\s*1)?\s*(?:[:.–—-]\s*|$)/i;
+function commentStart(paras) {
+  for (let i = 0; i < paras.length; i++) {
+    // The number can sit on its own line ("1." then the comment as the next paragraph).
+    if (NUM1_ALONE.test(paras[i]) && i + 1 < paras.length) return [i + 1, 0];
+    const m = NUM1.exec(paras[i]); if (m) return [i, m[0].length];
+  }
+  // Comments numbered inside a paragraph ("Results of Operations, page 41 1. Where you…"), common in older and PDF letters.
+  for (let i = 0; i < paras.length; i++) {
+    NUM1_INLINE.lastIndex = 0;
+    for (let m; (m = NUM1_INLINE.exec(paras[i]));) {
+      if (!LEADIN.test(paras[i].slice(0, m.index + 1))) return [i, m.index + m[0].length];
+    }
+  }
+  return null;
+}
+function commentPreview(head, sal, form, companyName) {
+  const ptext = head.replace(/\r/g, '').replace(/\n[ \t]*\n\s*/g, PARA).replace(/[^\S\u2029]+/g, ' ');
+  const s = salutation(ptext);
+  const paras = (s ? ptext.slice(s.index + s[0].length) : ptext).split(PARA).map(p => p.trim()).filter(Boolean);
+  const at = commentStart(paras);
+  if (!at) return '';
+  const [ci, off] = at;
+  const from = (i, o = 0) => [paras[i].slice(o), ...paras.slice(i + 1)].join(' ');
+  if (form === 'UPLOAD') return from(ci, off);
+  // Company reply: find where it stops quoting comment 1 and starts answering.
+  let stop = paras.findIndex((p, k) => k > ci && NUM2.test(p));
+  if (stop < 0) stop = paras.length;
+  const inline = /\b(?:Company\s+)?Response\s*:\s*/i.exec(paras[ci].slice(off));
+  if (inline) return from(ci, off + inline.index + inline[0].length);
+  for (let k = ci + 1; k < stop; k++) {
+    const m = RESP_LABEL.exec(paras[k]);
+    if (m && (m[0].length === paras[k].length || /[:.–—-]\s*$/.test(m[0]))) return m[0].length === paras[k].length ? from(k + 1) : from(k, m[0].length);
+  }
+  const name = (String(companyName).match(/^[A-Za-z][A-Za-z&.-]{2,}/) || [''])[0].replace(/\.$/, '');
+  const nameAlt = name && name.toLowerCase() !== 'the' ? '|' + name.replace(/[.*+?^$|()[\]\\{}]/g, m => '\\' + m) + '\\b(?!\\s*[-‐–]\\s*\\d)' : '';
+  const opener = new RegExp('^(The (Company|Registrant|Partnership|Bank|Trust|Fund|Issuer)\\b|We (?!(also |further |again )?note\\b)(?!may\\b)|Our\\b|In response\\b|As (requested|discussed|noted)\\b|In accordance\\b|Management\\b' + nameAlt + ')', 'i');
+  for (let k = ci + 1; k < stop; k++) if (opener.test(paras[k])) return from(k);
+  return from(ci, off);
+}
+
 function analyze(L, info, companyName) {
   L.kind = info.kind;
   L.ref = info.ref || '';
@@ -512,15 +572,11 @@ function analyze(L, info, companyName) {
   L.re = readRe(flat);
   const key = keyFromRe(L.re);
   L.forms = key.forms; L.dates = key.dates; L.fileNos = key.fileNos;
-  // "Dear Ms. A, Ms. B and Mr. C:" ends at the colon; only fall back to a comma when no colon follows closely.
-  let sal = SALUTE_RE.exec(flat);
-  if (sal && /^Dear/i.test(sal[0]) && sal[0].trim().endsWith(',')) {
-    const colon = /^Dear\s[^:;]{2,110}[:;]\s*/i.exec(flat.slice(sal.index));
-    if (colon) sal = { index: sal.index, 0: colon[0] };
-  }
+  const sal = salutation(flat);
   let body = sal ? flat.slice(sal.index + sal[0].length) : (L.re ? flat.slice(flat.indexOf(L.re) + L.re.length) : flat);
   body = body.replace(/^[\s:;,.-]+/, '');
-  L.excerpt = body.length > 420 ? body.slice(0, 420).replace(/\s+\S*$/, '') + '…' : body;
+  const pv = (commentPreview(head, sal, L.form, companyName) || body).replace(/^[\s:;,.-]+/, '');
+  L.excerpt = pv.length > 420 ? pv.slice(0, 420).replace(/\s+\S*$/, '') + '…' : pv;
   if (!/[A-Za-z]{3}/.test(L.excerpt)) L.excerpt = '';
   L.closing = L.form === 'UPLOAD' && CLOSE_RE.test(body.slice(0, 900));
   const sig = signature(info.tail || head);
