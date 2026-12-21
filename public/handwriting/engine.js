@@ -3,10 +3,10 @@
 (function (G) {
 const XH = 430, AXIS = XH * .5, OPS = '=≠≈+−×÷<>≤≥±→';
 const MODES = { // whole-word chance, pull toward joined pieces, wobble, bounce, size drift, letter gap, word gap, line slope, ragged edge,
-  // lean (forward slant), squash (width), fade (letters shrink toward the end of a word), link (chance of a connecting stroke), tidy (pull onto the line and to one size)
+  // lean (forward slant), squash (width), fade (letters shrink toward the end of a word), link (chance of a connecting stroke), tidy (pull onto the line and to one size), vary (how far each letter is reshaped from the one it's based on)
   neat: { word: 0, join: -9, wob: .3, bounce: 3, size: .008, gap: 74, gs: 4, space: 500, ss: 16, slope: .0004, edge: .6, lean: 0, squash: 1.04, fade: 0, link: 0, tidy: .9 },
-  normal: { word: .4, join: -.3, wob: .42, bounce: 5, size: .012, gap: 58, gs: 6, space: 460, ss: 26, slope: .001, edge: 1.2, lean: .02, squash: 1, fade: 0, link: 0, tidy: .75 },
-  sloppy: { word: .97, join: .6, wob: 1.95, bounce: 54, size: .12, gap: 58, gs: 34, space: 330, ss: 120, slope: .013, edge: 10, lean: .45, squash: 1.1, flat: .84, fade: .32, link: .94, tidy: 0 } };
+  normal: { word: .4, join: -.3, wob: .42, bounce: 5, size: .012, gap: 58, gs: 6, space: 460, ss: 26, slope: .001, edge: 1.2, lean: .02, squash: 1, fade: 0, link: 0, tidy: .75, vary: 20 },
+  sloppy: { word: .97, join: .6, wob: 1.95, bounce: 54, size: .12, gap: 58, gs: 34, space: 330, ss: 120, slope: .013, edge: 10, lean: .45, squash: 1.1, flat: .84, fade: .32, link: .94, tidy: 0, vary: 18 } };
 const PAPERS = { // points: width, height, line pitch, first baseline, left, right margin, letter height in mm
   lined: [612, 792, 20.126, 90.71, 87.87, 25.5, 2.75], grid: [612, 792, 20.126, 90.71, 56.69, 25.5, 2.75],
   blank: [612, 792, 20.126, 90.71, 56.69, 25.5, 2.75], notebook: [455.04, 588.45, 16, 47.6, 14.2, 20, 2] };
@@ -59,7 +59,11 @@ class Writer {
   gauss(m, s) { return m + s * Math.sqrt(-2 * Math.log(1 - this.rnd())) * Math.cos(6.283185 * this.rnd()); }
   uni(a, b) { return a + (b - a) * this.rnd(); }
   any(a) { return a[Math.floor(this.rnd() * a.length)]; }
-  pick(k) { const v = this.b.g[k], rec = this.recent[k] || (this.recent[k] = []), n = v.length, keep = Math.min(n - 1, Math.max(1, Math.floor(n * .6))), last = keep ? rec.slice(-keep) : [], o = v.map((_, i) => i).filter(i => !last.includes(i)), i = this.any(o); rec.push(i); return v[i]; }
+  fresh(k, cs) { // a new letter based on one the person drew: bends it smoothly, so the pen thickness holds, and changes how far tall and hanging parts reach
+    const A = this.m.vary; if (!A || !/^[A-Za-z0-9]+$/.test(k)) return cs;
+    const g = s => Math.max(-1.7, Math.min(1.7, this.gauss(0, 1))) * s, W = [0, 1, 2].map(() => { const t = this.uni(0, 6.283), f = 6.283 / this.uni(800, 1500); return [Math.cos(t) * f, Math.sin(t) * f, this.uni(0, 6.283), g(A), g(A)]; }), up = 1 + g(A * .005), dn = 1 + g(A * .008), wide = 1 + g(A * .0045), lean = g(A * .003);
+    return cs.map(c => { const dot = (k === 'i' || k === 'j') && box([c]).y0 > XH * .95, ox = dot ? g(A * 1.2) : 0, oy = dot ? g(A) : 0; return c.map(([x, y]) => { let X = x * wide + y * lean + ox, Y = (y > XH ? XH + (y - XH) * up : y < 0 ? y * dn : y) + oy; for (const w of W) { const s = Math.sin(x * w[0] + y * w[1] + w[2]); X += w[3] * s; Y += w[4] * s; } return [X, Y]; }); }); }
+  pick(k) { const v = this.b.g[k], rec = this.recent[k] || (this.recent[k] = []), n = v.length, keep = n === 2 && this.rnd() < .35 ? 0 : Math.min(n - 1, Math.max(1, Math.floor(n * .6))), last = keep ? rec.slice(-keep) : [], o = v.map((_, i) => i).filter(i => !last.includes(i)), i = this.any(o); rec.push(i); return this.fresh(k, v[i]); }
   split(w) { const g = this.b.g, m = this.m, hit = k => g[k] && this.rnd() < (g[k].length > 1 ? m.word : m.word * .8);
     if (w.length > 1 && hit(w)) return [w];
     const low = w[0].toLowerCase() + w.slice(1); if (w.length > 2 && low !== w && hit(w.slice(1))) return [w[0], w.slice(1)];
