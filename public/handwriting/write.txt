@@ -1,5 +1,7 @@
 """Write text in the handwriting stored in assets/hand.json."""
-import re,math,random,os,json,argparse,numpy as np,cairocffi as cairo
+import re,math,random,os,json,argparse,numpy as np
+try: import cairocffi as cairo
+except (ImportError,OSError): import cairo # pycairo draws the same page
 def path(c,cs):
     """closed quadratic B-spline through contour control points"""
     for p in cs:
@@ -29,7 +31,8 @@ def outline(P,w):
     for i,q in enumerate(Q):
         u,v=Q[max(0,i-1)],Q[min(len(Q)-1,i+1)];l=math.hypot(v[0]-u[0],v[1]-u[1]) or 1;nx,ny=-(v[1]-u[1])/l*w/2,(v[0]-u[0])/l*w/2
         A.append((q[0]+nx,q[1]+ny));B.insert(0,(q[0]-nx,q[1]-ny))
-    return np.array(A+B,float)
+    o=np.array(A+B,float);n=np.roll(o,-1,0) # same direction as the letters, so overlaps stay filled
+    return o if (o[:,0]*n[:,1]-n[:,0]*o[:,1]).sum()>=0 else o[::-1]
 BAND=np.arange(-520,1060,20)
 def prof(cs):
     L=np.full(len(BAND),1e4);R=np.full(len(BAND),-1e4)
@@ -96,6 +99,7 @@ class Writer:
         u,v=(p[0]-w*.6,p[1]),(q[0]+w*.6,q[1]);return outline([u,((u[0]+v[0])/2,min(u[1],v[1])+abs(v[1]-u[1])*.25),v],w)
     def gap(s,a,b):
         x,y=a[-1],b[0];g=s.m['gap']+s.r.gauss(0,s.m['gs']);ops='=≠≈+−×÷<>≤≥±→'
+        if x=='·' or y=='·': return 95
         if x in ops or y in ops: return 125
         if x=='∫': return 100
         if x in '([√' or y in ')]!?': return 75
@@ -204,8 +208,8 @@ class Writer:
         return out,end
     def word(s,w):
         t=tokens(w);return s.row(t,1+s.r.gauss(0,s.m['size']))+(any(n[0] in ('frac','root','big') or (n[0]=='txt' and '∫' in n[1]) for n in t),)
-def is_math(nodes): return any(n[0]!='txt' or re.search(r'[0-9=≠≈+−×÷<>≤≥±√∫πθωαμΔΣ^/\[(]',n[1]) for n in nodes) or (len(nodes)==1 and len(nodes[0][1])==1)
-SUB={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','*':'×','·':'.','\u00a0':' ','µ':'μ','∆':'Δ','∑':'Σ'}
+def is_math(nodes): return any(n[0]!='txt' or re.search(r'[0-9=≠≈+−×·÷<>≤≥±√∫πθωαμΔΣ^/\[(]',n[1]) for n in nodes) or (len(nodes)==1 and len(nodes[0][1])==1)
+SUB={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','*':'×','⋅':'·','∙':'·','\u00a0':' ','µ':'μ','∆':'Δ','∑':'Σ'}
 PAIR={'(':')','[':']','{':'}'}
 def close(w,i):
     """index of the bracket matching w[i], or -1"""

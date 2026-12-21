@@ -15,6 +15,16 @@ const pts = cs => [].concat(...cs), mv = (cs, dx, dy) => cs.map(c => c.map(p => 
 const map = (cs, f) => cs.map(c => c.map(p => f(p[0], p[1])));
 function box(cs) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of cs) for (const p of q) { if (p[0] < a) a = p[0]; if (p[0] > c) c = p[0]; if (p[1] < b) b = p[1]; if (p[1] > d) d = p[1]; } return { x0: a, y0: b, x1: c, y1: d }; }
 function fitLine(P) { const n = P.length || 1; let sx = 0, sy = 0, xx = 0, xy = 0; for (const [x, y] of P) { sx += x; sy += y; xx += x * x; xy += x * y; } const d = n * xx - sx * sx, k = d ? (n * xy - sx * sy) / d : 0; return [k, (sy - k * sx) / n]; }
+const area = c => { let A = 0; for (let i = 0; i < c.length; i++) { const p = c[i], q = c[(i + 1) % c.length]; A += (p[0] * q[1] - q[0] * p[1]) / 2; } return A; };
+// ---- pen thickness: moves every edge of the ink out or in, and slows down where a gap or a thin stroke would close up ----
+function edge(cs, d) {
+  const S = []; cs.forEach((c, n) => c.forEach((p, i) => { const q = c[(i + 1) % c.length]; S.push([p[0], p[1], q[0] - p[0], q[1] - p[1], n, i]); })); const way = Math.sign(d), max = Math.abs(d);
+  return cs.map((c, n) => { const L = c.length, dir = [], far = c.map((p, i) => { const a = c[(i + L - 1) % L], b = c[(i + 1) % L], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[1] - a[1]) / l * way, uy = -(b[0] - a[0]) / l * way; dir.push([ux, uy]); let near = max / .3;
+      for (const s of S) { if (s[4] === n && (s[5] === i || s[5] === (i + L - 1) % L)) continue; const den = ux * s[3] - uy * s[2]; if (Math.abs(den) < 1e-9) continue; const wx = s[0] - p[0], wy = s[1] - p[1], t = (wx * s[3] - wy * s[2]) / den; if (t <= 0 || t >= near) continue; const u = (wx * uy - wy * ux) / den; if (u >= 0 && u <= 1) near = t; } return Math.min(max, near * .3); });
+    const even = far.map((v, i) => Math.min(v, (far[(i + L - 1) % L] + v * 2 + far[(i + 1) % L]) / 4)); return c.map((p, i) => [p[0] + dir[i][0] * even[i], p[1] + dir[i][1] * even[i]]); }); }
+function thick(b, t) { // the same letters written with a thinner (t < 1) or thicker (t > 1) pen
+  if (!b || !(Math.abs(t - 1) > .01)) return b; const d = b.pen * (t - 1) / 2, to = (cs, low) => { const e = edge(cs, d), q = box(e); return mv(e, -q.x0, low ? -q.y0 : 0); }, all = (v, low) => (v || []).map(cs => to(cs, low)), g = {}; for (const k in b.g) g[k] = all(b.g[k]);
+  return { ...b, g, pen: b.pen * t, bars: all(b.bars), lp: all(b.lp, true), rp: all(b.rp, true), roots: b.roots.map(r => { const e = edge(r.cs, d), q = box(e); return { cs: mv(e, -q.x0, -q.y0), xc: r.xc - q.x0, yc: r.yc - q.y0 }; }) }; }
 const NB = 79;
 function prof(cs) { // left and right silhouette by height band
   const L = new Float64Array(NB).fill(1e4), R = new Float64Array(NB).fill(-1e4);
@@ -25,10 +35,10 @@ const clear = (L, R) => { let m = 1e9; for (let i = 0; i < NB; i++) m = Math.min
 function outline(P, w) { // a pen stroke along a polyline, used only when a person gave no sample of a simple mark
   const n = P.length, a = [], b = []; const Q = []; for (let i = 0; i < n - 1; i++) for (let t = 0, d = Math.min(.5, 22 / Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])); t < 1 - d / 2; t += d) Q.push([P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t]); Q.push(P[n - 1]);
   Q.forEach((p, i) => { const u = Q[Math.max(0, i - 1)], v = Q[Math.min(Q.length - 1, i + 1)], l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, nx = -(v[1] - u[1]) / l * w / 2, ny = (v[0] - u[0]) / l * w / 2; a.push([p[0] + nx, p[1] + ny]); b.unshift([p[0] - nx, p[1] - ny]); });
-  return a.concat(b); }
+  const o = a.concat(b); return area(o) < 0 ? o.reverse() : o; }
 
 // ---- reading the typed text ----
-const SUB = { '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '*': '×', '·': '.', '\u00a0': ' ', 'µ': 'μ', '∆': 'Δ', '∑': 'Σ', '\t': ' ' }, PAIR = { '(': ')', '[': ']', '{': '}' };
+const SUB = { '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '*': '×', '⋅': '·', '∙': '·', '\u00a0': ' ', 'µ': 'μ', '∆': 'Δ', '∑': 'Σ', '\t': ' ' }, PAIR = { '(': ')', '[': ']', '{': '}' };
 function close(w, i) { let d = 0; for (let j = i; j < w.length; j++) { if (PAIR[w[j]]) d++; else if (')]}'.includes(w[j]) && --d === 0) return j; } return -1; }
 function strip(w) { w = w.trim(); while ('({'.includes(w[0] || ' ') && close(w, 0) === w.length - 1) w = w.slice(1, -1).trim(); return w; }
 function stack(w) { w = strip(w); let d = 0; const cut = []; for (let i = 0; i < w.length; i++) { const c = w[i]; if (PAIR[c]) d++; else if (')]}'.includes(c)) d--; else if (!d && c === '/') cut.push(i); else if (!d && '+−='.includes(c)) return w; }
@@ -48,7 +58,7 @@ function tokens(s) {
 function words(line) { const out = [], keep = []; let cur = ''; for (let i = 0; i < line.length; i++) { const c = line[i];
     if (PAIR[c]) { const j = close(line, i); keep.push(j > 0 && (c === '{' || line[i - 1] === '√' || line.slice(Math.max(0, i - 4), i) === 'sqrt' || /\}\/\{|√/.test(line.slice(i, j)))); } else if (')]}'.includes(c) && keep.length) { keep.pop(); cur += c; continue; }
     if (/\s/.test(c) && !keep.some(Boolean)) { if (cur) out.push(cur); cur = ''; } else cur += c; } if (cur) out.push(cur); return out; }
-const isMath = N => N.some(n => n[0] !== 'txt' || /[0-9=≠≈+−×÷<>≤≥±√∫πθωαμΔΣ^/\[(]/.test(n[1])) || (N.length === 1 && N[0][1].length === 1);
+const isMath = N => N.some(n => n[0] !== 'txt' || /[0-9=≠≈+−×·÷<>≤≥±√∫πθωαμΔΣ^/\[(]/.test(n[1])) || (N.length === 1 && N[0][1].length === 1);
 function leaves(N, f) { for (const n of N) if (n[0] === 'txt') [...n[1]].forEach(f); else for (const e of n.slice(1)) if (Array.isArray(e)) leaves(e, f); }
 function missing(text, bank) { const s = new Set(); for (const l of text.split('\n')) for (const w of words(l)) leaves(tokens(w), c => { if (!bank.g[c]) s.add(c); }); return [...s]; }
 function prune(N, g) { return N.map(n => n[0] === 'txt' ? (/^[A-Za-z]+$/.test(n[1]) ? ['txt', [...n[1]].filter(c => g[c]).join('')] : (g[n[1]] ? n : ['txt', ''])) : n[0] === 'sp' ? n : [n[0], ...n.slice(1).map(e => Array.isArray(e) ? prune(e, g) : e)]).filter(n => n[0] !== 'txt' || n[1]).filter(n => n[0] === 'sp' || n[0] === 'txt' || (n[0] === 'frac' ? n[1].length && n[2].length : n[0] === 'scr' ? (n[1] || []).length || (n[2] || []).length : n[1].length)); }
@@ -74,7 +84,7 @@ class Writer {
   tidy(k, cs) { const t = this.m.tidy; if (!t || !/^[A-Za-z]$/.test(k)) return cs; const b = box(cs), flat = !/[gjpqy]/.test(k), f = /[acemnorsuvwxz]/.test(k) ? Math.pow(XH / (b.y1 - b.y0), t) : 1; return map(cs, (x, y) => [x * f, (flat ? y - b.y0 * t : y) * f]); }
   link(a, b, sc) { // the quick stroke a rushed pen leaves between two letters
     if (!a) return null; let p = null, q = null; for (const v of pts(a)) if (v[1] < XH * .55 * sc && v[1] > -XH * .12 && (!p || v[0] > p[0])) p = v; for (const v of pts(b)) if (v[1] < XH * .95 * sc && v[1] > XH * .1 * sc && (!q || v[0] < q[0])) q = v; if (!p || !q) return null; const w = (this.b.pen || 62) * .62, d = q[0] - p[0]; if (d < -30 || d > 230 || Math.abs(q[1] - p[1]) > XH * .8) return null; const s = [p[0] - w * .6, p[1]], e = [q[0] + w * .6, q[1]]; return outline([s, [(s[0] + e[0]) / 2, Math.min(s[1], e[1]) + (Math.abs(e[1] - s[1])) * .25], e], w); }
-  gap(a, b) { const x = a[a.length - 1], y = b[0], g = this.m.gap + this.gauss(0, this.m.gs);
+  gap(a, b) { const x = a[a.length - 1], y = b[0], g = this.m.gap + this.gauss(0, this.m.gs); if (x === '·' || y === '·') return 95;
     if (OPS.includes(x) || OPS.includes(y)) return 125; if (x === '∫') return 100; if ('([√'.includes(x) || ')]!?'.includes(y)) return 75; if (x === '/' || y === '/' || y === '°') return 88; if (',;'.includes(y)) return 62;
     if (/\d/.test(x + y)) return Math.max(g, 62); if (/[A-Z]/.test(x)) return Math.max(g, 50); if ('il1'.includes(x) || 'il1'.includes(y)) return g + 26; if ('rtf'.includes(x) || 'tf'.includes(y)) return g - 14; return g; }
   frac(n, d, sc) { const k = sc > .8 ? .86 * sc : .9 * sc, [N, nw] = this.row(n, k, true), [D, dw] = this.row(d, k, true), w = Math.max(nw, dw) + this.uni(70, 130) * sc, ax = AXIS * (sc > .8 ? 1 : .8), sl = Math.max(-.01, Math.min(this.gauss(.05, .03), 80 / w));
@@ -128,5 +138,5 @@ function rules(paper) { // [color, width, [x0,y0,x1,y1]...] and page color
 function inkOn(ctx, page, a, b, ink) { ctx.fillStyle = ink; ctx.beginPath(); for (const c of page.slice(a, b)) trace(c, (x, y) => ctx.moveTo(x, y), (...q) => ctx.bezierCurveTo(...q)); ctx.fill(); }
 function draw(ctx, page, paper, ink, k) { const [W, H] = PAPERS[paper], R = rules(paper); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.fillStyle = R.bg; ctx.fillRect(0, 0, W, H); for (const [c, w, a] of R.r) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); for (const l of a) { ctx.moveTo(l[0], l[1]); ctx.lineTo(l[2], l[3]); } ctx.stroke(); } ctx.fillStyle = ink; ctx.beginPath(); for (const c of page) trace(c, (x, y) => ctx.moveTo(x, y), (...a) => ctx.bezierCurveTo(...a)); ctx.fill(); }
 function pdfOps(page, paper, ink) { const [, H] = PAPERS[paper], R = rules(paper), f = n => +n.toFixed(2), rgb = h => [1, 3, 5].map(i => f(parseInt(h.slice(i, i + 2), 16) / 255)).join(' '), [W] = PAPERS[paper], o = [`${rgb(R.bg)} rg 0 0 ${W} ${H} re f`]; for (const [c, w, a] of R.r) { o.push(`${rgb(c)} RG ${w} w`); for (const l of a) o.push(`${f(l[0])} ${f(H - l[1])} m ${f(l[2])} ${f(H - l[3])} l`); o.push('S'); } o.push(rgb(ink) + ' rg'); for (const c of page) trace(c, (x, y) => o.push(`${f(x)} ${f(H - y)} m`), (a, b, d, e, g, h) => o.push(`${f(a)} ${f(H - b)} ${f(d)} ${f(H - e)} ${f(g)} ${f(H - h)} c`)); o.push('f'); return o.join('\n'); }
-G.Hand = { XH, MODES, PAPERS, Writer, layout, draw, inkOn, pdfOps, trace, box, mv, map, pts, outline, missing, tokens, words };
+G.Hand = { XH, MODES, PAPERS, Writer, layout, thick, area, draw, inkOn, pdfOps, trace, box, mv, map, pts, outline, missing, tokens, words };
 })(typeof window === 'undefined' ? globalThis : window);

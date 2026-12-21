@@ -42,7 +42,7 @@ function show(s, msg) {
   $('acctLab').textContent = LABEL[state];
   $('acctBtn').toggleAttribute('data-warn', warn);
   $('acctBtn').setAttribute('aria-label', state === 'out' ? 'Sign in with Google' : `Account, ${warn ? 'not synced yet' : 'synced'}`);
-  $('acctOut').hidden = state !== 'out';
+  $('acctOut').hidden = $('skillAcct').hidden = state !== 'out';
   $('acctIn').hidden = state === 'out';
   $('acctPick').hidden = state !== 'choose';
   $('acctState').textContent = SAY[state] || '';
@@ -112,6 +112,7 @@ async function upload(whole, closing) {
 function failed(e) {
   if (e && e.status === 401) return signedOut('You were signed out, so your letters are only in this browser for now.');
   if (e && e.status === 409) return check();          // another device saved since this one last looked
+  if (e && e.status === 413) return show('offline', 'That\'s more drawings than an account can hold, so the newest ones are only in this browser. Delete a few you don\'t need.');
   console.warn('Letters not synced yet:', e && e.message);
   show('offline');
   retryTimer = setTimeout(() => link.pending ? flush() : check(), RETRY);
