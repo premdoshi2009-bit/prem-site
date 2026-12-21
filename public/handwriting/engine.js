@@ -5,7 +5,7 @@ const XH = 430, AXIS = XH * .5, OPS = '=≠≈+−×÷<>≤≥±→';
 const MODES = { // whole-word chance, pull toward joined pieces, wobble, bounce, size drift, letter gap, word gap, line slope, ragged edge,
   // lean (forward slant), squash (width), fade (letters shrink toward the end of a word), link (chance of a connecting stroke), tidy (pull onto the line and to one size)
   neat: { word: 0, join: -9, wob: .3, bounce: 3, size: .008, gap: 74, gs: 4, space: 500, ss: 16, slope: .0004, edge: .6, lean: 0, squash: 1.04, fade: 0, link: 0, tidy: .9 },
-  normal: { word: .9, join: .42, wob: 1.1, bounce: 22, size: .045, gap: 34, gs: 18, space: 395, ss: 70, slope: .005, edge: 4, lean: .05, squash: 1, fade: .04, link: 0, tidy: 0 },
+  normal: { word: .4, join: -.3, wob: .42, bounce: 5, size: .012, gap: 58, gs: 6, space: 460, ss: 26, slope: .001, edge: 1.2, lean: .02, squash: 1, fade: 0, link: 0, tidy: .75 },
   sloppy: { word: .97, join: .6, wob: 1.95, bounce: 54, size: .12, gap: 58, gs: 34, space: 330, ss: 120, slope: .013, edge: 10, lean: .45, squash: 1.1, flat: .84, fade: .32, link: .94, tidy: 0 } };
 const PAPERS = { // points: width, height, line pitch, first baseline, left, right margin, letter height in mm
   lined: [612, 792, 20.126, 90.71, 87.87, 25.5, 2.75], grid: [612, 792, 20.126, 90.71, 56.69, 25.5, 2.75],
