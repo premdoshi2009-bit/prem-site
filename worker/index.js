@@ -4,6 +4,10 @@
 //   GET /api/sec/company?q=AAPL         company + list of comment letters (UPLOAD / CORRESP)
 //   GET /api/sec/letters?cik=..&a=..    text of up to 8 letters (accession numbers, comma separated)
 //   GET /api/sec/pdf?cik=..&a=..&name=  a letter's PDF, for letters that SEC only publishes as PDF
+//
+// /api/handwriting/* (accounts for the handwriting maker) lives in handwriting.js.
+
+import { handwriting } from './handwriting.js';
 
 const SEC_PER_SECOND = 8;      // SEC allows 10 requests per second; stay under it
 const SEC_TIMEOUT_MS = 12000;  // give up on a slow SEC answer after this long
@@ -19,6 +23,7 @@ const TTL = {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/handwriting/')) return handwriting(request, env);
     if (!url.pathname.startsWith('/api/sec/')) return env.ASSETS.fetch(request);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return json({ error: 'method', message: 'Only GET is supported.' }, 405);

@@ -1,13 +1,30 @@
 {
   "name": "prem-site",
   "compatibility_date": "2026-06-01",
-  // The Worker only answers /api/sec/*; every other path is served from ./public as before.
+  // The Worker answers /api/sec/* and /api/handwriting/*; every other path is served from ./public as before.
   "main": "worker/index.js",
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"
   },
-  // SEC_USER_AGENT (name and contact email sent to SEC) is set as a secret in Cloudflare,
-  // and in .dev.vars for wrangler dev. Keep variables set in the dashboard on deploy.
+  // Handwriting maker accounts: users, sessions and saved letters. Schema in ./migrations.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "prem-site-handwriting",
+      "database_id": "54e1678e-1ab0-4094-b9fd-755b19931084",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Per-minute limits on Google sign-ins (per IP address) and letter saves (per account).
+  "ratelimits": [
+    { "name": "HW_LOGIN_LIMIT", "namespace_id": "1101", "simple": { "limit": 10, "period": 60 } },
+    { "name": "HW_SAVE_LIMIT", "namespace_id": "1102", "simple": { "limit": 30, "period": 60 } }
+  ],
+  // Secrets, set in Cloudflare (wrangler secret put) and in .dev.vars for wrangler dev, never in this file:
+  //   SEC_USER_AGENT        name and contact email sent to SEC
+  //   GOOGLE_CLIENT_ID      Google sign-in for the handwriting maker
+  //   GOOGLE_CLIENT_SECRET
+  // Keep variables set in the dashboard on deploy.
   "keep_vars": true
 }

@@ -1,0 +1,224 @@
+// Optional Google account for the handwriting maker. The page works the same without it;
+// signed in, letters are copied to the account and fetched on other devices.
+{
+const $ = i => document.getElementById(i), App = window.HandApp;
+const API = '/api/handwriting/', PARTS = ['p0', 'p1', 'p2', 'd'], DEBOUNCE = 3000, RETRY = 30000;
+
+// What this browser remembers about syncing: which account it's linked to, the account's
+// save times when the two were last in step (base), and whether there are changes not uploaded yet (pending).
+const KEY = 'handmaker-sync';
+let link = {}; try { link = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(link)); } catch {} };
+
+let account = null;   // set while signed in
+let state = 'out';    // out | synced | saving | offline | choose
+let sent = {};        // part -> JSON last known to match the account
+let timer = 0, retryTimer = 0, checkedAt = 0, busy = false, choice = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, { credentials: 'same-origin', cache: 'no-store', ...opts,
+    headers: opts.body ? { 'Content-Type': 'application/json' } : undefined });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(body.message || String(r.status)), { status: r.status });
+  return body;
+}
+const packed = () => { const raw = App.raw(), o = {}; for (const p of PARTS) o[p] = JSON.stringify(App.pack(raw.filter(r => r.src === p))); return o; };
+const count = parts => PARTS.reduce((n, p) => n + (parts[p] ? parts[p].length : 0), 0);
+const sameBase = (a = {}, b = {}) => PARTS.every(p => (a[p] || 0) === (b[p] || 0));
+
+/* ---------------- what's shown ---------------- */
+
+const LABEL = { out: 'Sign in with Google', synced: 'Account', saving: 'Account', offline: 'Not synced yet', choose: 'Not synced yet' };
+const SAY = {
+  synced: 'Signed in. Your letters are saved to your account and show up on any device where you sign in.',
+  saving: 'Signed in. Saving your latest letters…',
+  offline: 'Not synced yet. Your letters are safe in this browser and will be saved to your account once the connection is back.',
+  choose: 'Not synced yet. This device and your account have different letters, so pick which to keep.',
+};
+function show(s, msg) {
+  if (s) state = s;
+  const warn = state === 'offline' || state === 'choose';
+  $('acct').hidden = false;
+  $('acctLab').textContent = LABEL[state];
+  $('acctBtn').toggleAttribute('data-warn', warn);
+  $('acctBtn').setAttribute('aria-label', state === 'out' ? 'Sign in with Google' : `Account, ${warn ? 'not synced yet' : 'synced'}`);
+  $('acctOut').hidden = state !== 'out';
+  $('acctIn').hidden = state === 'out';
+  $('acctPick').hidden = state !== 'choose';
+  $('acctState').textContent = SAY[state] || '';
+  $('keepNote').textContent = state === 'out'
+    ? 'Photos and letters stay in this browser. Only copy handwriting that\'s yours.'
+    : 'Photos stay in this browser. Your letters are saved to your account. Only copy handwriting that\'s yours.';
+  if (msg !== undefined) $('acctMsg').textContent = msg;
+}
+const panel = open => { $('acctBox').hidden = !open; $('acctBtn').setAttribute('aria-expanded', open); if (!open) $('acctMsg').textContent = ''; };
+$('acctBtn').onclick = () => panel($('acctBox').hidden);
+addEventListener('pointerdown', e => { if (!$('acct').contains(e.target) && !$('pick').open) panel(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('acctBox').hidden) { panel(false); $('acctBtn').focus(); } });
+
+/* ---------------- keeping the device and the account in step ---------------- */
+
+// Runs one sync job at a time; a failure leaves the letters in this browser and says so.
+async function run(job) {
+  if (busy) return; busy = true; clearTimeout(timer); clearTimeout(retryTimer);
+  let err; try { await job(); } catch (e) { err = e; }
+  busy = false;
+  if (err) failed(err);
+}
+
+const check = () => run(async () => {
+  const server = await api('letters');
+  checkedAt = Date.now();
+  const theirs = {}; for (const p of PARTS) theirs[p] = JSON.stringify(server.parts[p] || []);
+  const here = packed();
+  if (PARTS.every(p => here[p] === theirs[p])) return settle(server.updated, theirs);
+  if (link.account === account) {
+    if (!link.pending) return take(server, theirs);                           // nothing new here: the account is newer
+    if (sameBase(link.base, server.updated)) return upload(true);             // only this device changed
+    return ask(server, theirs);                                               // both changed since they were last in step
+  }
+  // First time this device is linked to this account.
+  if (!count(server.parts)) return upload(true);                              // empty account: fill it from here
+  if (!App.raw().length) return take(server, theirs);                         // empty device: fill it from the account
+  return ask(server, theirs);                                                 // both have different letters
+});
+
+function settle(updated, theirs) {
+  link = { account, base: updated, pending: false }; keep(); sent = theirs; show('synced');
+}
+function take(server, theirs) {
+  App.replace(App.unpack(PARTS.flatMap(p => server.parts[p] || [])));
+  settle(server.updated, theirs);
+}
+
+// Sends the parts that changed since the account last matched, or every part (whole) to make the
+// account an exact copy of this device. A partial save carries base, so the server refuses it (409)
+// if another device saved in the meantime.
+async function upload(whole, closing) {
+  const here = packed(), parts = {};
+  for (const p of PARTS) if (whole || here[p] !== sent[p]) parts[p] = JSON.parse(here[p]);
+  if (!Object.keys(parts).length) { link.pending = false; keep(); show('synced'); return; }
+  if (state !== 'offline') show('saving');
+  const body = JSON.stringify(whole ? { parts, replace: true } : { parts, base: link.base || {} });
+  const res = await api('letters', { method: 'PUT', body, keepalive: !!closing && body.length < 60000 });
+  for (const p of PARTS) if (p in parts) sent[p] = here[p];
+  const now = packed();
+  link = { account, base: res.updated, pending: PARTS.some(p => now[p] !== here[p]) };
+  keep();
+  show(link.pending ? 'saving' : 'synced');
+  if (link.pending) later();
+}
+
+function failed(e) {
+  if (e && e.status === 401) return signedOut('You were signed out, so your letters are only in this browser for now.');
+  if (e && e.status === 409) return check();          // another device saved since this one last looked
+  console.warn('Letters not synced yet:', e && e.message);
+  show('offline');
+  retryTimer = setTimeout(() => link.pending ? flush() : check(), RETRY);
+}
+
+function flush(closing) {
+  if (!account || state === 'choose') return;
+  if (busy) return later();
+  return run(() => upload(false, closing));
+}
+const later = () => { clearTimeout(timer); timer = setTimeout(flush, DEBOUNCE); };
+
+// app.js calls this after every change to the letters.
+window.HandSync = {
+  changed() { if (!account) return; link.pending = true; keep(); if (state === 'synced') show('saving'); if (state !== 'choose') later(); },
+  signedIn: () => !!account,
+};
+
+/* ---------------- both sides have different letters: ask ---------------- */
+
+function ask(server, theirs) {
+  choice = { server, theirs };
+  const n = App.raw().length, m = count(server.parts), pieces = k => `${k} ${k === 1 ? 'piece' : 'pieces'}`;
+  $('keepHere').textContent = `Keep this device's (${pieces(n)})`;
+  $('keepAcct').textContent = `Keep my account's (${pieces(m)})`;
+  if (link.account === account) { link.pending = true; keep(); }
+  show('choose');
+  panel(false);
+  if (!$('pick').open) $('pick').showModal();
+}
+$('keepHere').onclick = () => { $('pick').close(); if (!choice) return; choice = null; sent = {}; state = 'saving'; run(() => upload(true)); };
+$('keepAcct').onclick = () => { $('pick').close(); if (!choice) return; const c = choice; choice = null; take(c.server, c.theirs); };
+$('pickLater').onclick = () => $('pick').close();
+$('pick').addEventListener('close', () => { if (state === 'choose') show('choose', ''); });
+$('acctPick').onclick = () => { panel(false); check(); };
+
+/* ---------------- sign out, delete ---------------- */
+
+function signedOut(msg) {
+  account = null; link = {}; keep(); sent = {}; choice = null;
+  clearTimeout(timer); clearTimeout(retryTimer);
+  show('out', msg);
+}
+
+let outAt = 0;
+$('signOut').onclick = async () => {
+  const unsynced = link.pending || state !== 'synced';
+  if (unsynced && Date.now() - outAt > 5000) {
+    outAt = Date.now();
+    show(undefined, 'Some letters aren\'t in your account yet. Press Sign out again to sign out anyway. They\'ll stay in this browser.');
+    return;
+  }
+  outAt = 0;
+  try { await api('logout', { method: 'POST' }); } catch { show(undefined, 'Couldn\'t reach the server. Try again when you\'re online.'); return; }
+  // Letters already in the account are removed from this browser, so a shared computer doesn't keep them.
+  if (!unsynced) App.replace([]);
+  signedOut(unsynced ? 'Signed out. The letters that weren\'t synced are still in this browser.' : 'Signed out. Your letters are in your account, so they were removed from this browser.');
+};
+
+let delAt = 0;
+$('delAcct').onclick = async () => {
+  const b = $('delAcct');
+  if (Date.now() - delAt > 5000) {
+    delAt = Date.now(); b.textContent = 'Press again to delete everything';
+    setTimeout(() => { b.textContent = 'Delete my account and letters'; }, 5000);
+    return;
+  }
+  delAt = 0; b.textContent = 'Delete my account and letters';
+  try { await api('account', { method: 'DELETE' }); }
+  catch (e) {
+    if (e.status === 401) signedOut('You were already signed out, so nothing was deleted. Sign in again to delete your account.');
+    else show(undefined, 'Couldn\'t delete right now. Try again when you\'re online.');
+    return;
+  }
+  App.replace([]);
+  signedOut('Your account and all its letters are deleted, from this browser and from the server.');
+};
+
+/* ---------------- start ---------------- */
+
+addEventListener('online', () => { if (account && state === 'offline') link.pending ? flush() : check(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { if (account && link.pending && state !== 'choose' && !busy) flush(true); }
+  else if (account && !link.pending && state === 'synced' && Date.now() - checkedAt > 60000) check();
+});
+
+(async () => {
+  const why = new URLSearchParams(location.search).get('signin');
+  if (why) history.replaceState(null, '', location.pathname + location.hash);
+  const said = { cancelled: 'Sign-in was cancelled.', failed: 'Sign-in didn\'t work. Try again.', busy: 'Too many sign-in attempts. Wait a minute, then try again.', unavailable: 'Sign-in isn\'t available right now.' }[why];
+  let info;
+  try { info = await api('me'); }
+  catch (e) {
+    if (e.status) return;   // accounts aren't set up on this server: leave the page as it is
+    if (link.account) { account = link.account; show('offline'); retryTimer = setTimeout(check, RETRY); } else show('out');
+    return;
+  }
+  if (!info.signedIn) {
+    if (link.account) { link = {}; keep(); }
+    show('out', said);
+    if (said) panel(true);
+    return;
+  }
+  account = info.account;
+  if (link.account !== account) link = {};
+  show(link.pending ? 'saving' : 'synced');
+  await App.ready;
+  await check();
+})();
+}
