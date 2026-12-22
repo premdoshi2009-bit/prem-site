@@ -1,5 +1,6 @@
 // API for the /sec comment letter page. Serves /api/sec/* by fetching from EDGAR;
-// every other request goes straight to the static files in ./public, unchanged.
+// every other request goes straight to the static files in ./public, and an address
+// that doesn't exist gets ./public/404.html.
 //
 //   GET /api/sec/company?q=AAPL         company + list of comment letters (UPLOAD / CORRESP)
 //   GET /api/sec/letters?cik=..&a=..    text of up to 8 letters (accession numbers, comma separated)
@@ -24,7 +25,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/handwriting/')) return handwriting(request, env);
-    if (!url.pathname.startsWith('/api/sec/')) return env.ASSETS.fetch(request);
+    if (!url.pathname.startsWith('/api/sec/')) return page(request, env, url);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return json({ error: 'method', message: 'Only GET is supported.' }, 405);
     }
@@ -41,6 +42,14 @@ export default {
     }
   },
 };
+
+// A file from ./public, or the "page not found" page (still sent as a 404) when there is none.
+async function page(request, env, url) {
+  const r = await env.ASSETS.fetch(request);
+  if (r.status !== 404) return r;
+  const missing = await env.ASSETS.fetch(new URL('/404', url));
+  return missing.ok ? new Response(missing.body, { status: 404, headers: missing.headers }) : r;
+}
 
 /* ---------------- talking to SEC ---------------- */
 

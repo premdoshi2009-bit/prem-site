@@ -55,7 +55,7 @@ a{color:inherit}
 .bar .name{font-weight:600;font-size:18px;text-decoration:none}
 
 /* ---------- home ---------- */
-#home{display:flex;flex-direction:column;gap:clamp(40px,6vh,64px)}
+#home{display:flex;flex-direction:column;gap:clamp(40px,6vh,64px);scroll-margin-top:160px}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(180px,22vw,280px);gap:clamp(24px,4vw,64px);align-items:center}
 .sentence{font-weight:400;font-size:clamp(28px,4.3vw,58px);line-height:1.12;letter-spacing:-.02em;margin:0;max-width:24ch;text-wrap:pretty}
 .sentence .plain{transition:opacity .2s var(--ease)}
@@ -135,7 +135,7 @@ a{color:inherit}
 .rooms-nav{display:flex;justify-content:space-between;align-items:center;gap:16px 32px;flex-wrap:wrap;border-top:1px solid color-mix(in srgb,currentColor 24%,transparent);padding-top:16px}
 .rooms-nav > a{text-decoration:none}
 .rooms-nav > a:hover{text-decoration:underline}
-/* the four rooms, in the top bar of every room. Pulled up so the bar stays the same height as on the home page */
+/* the four rooms, in the top bar. Pulled up so it does not make the bar taller. On a phone the home page leaves it out, since the cards do that job */
 .mini{display:flex;gap:24px;flex-wrap:wrap}
 .bar .mini{align-self:flex-start;margin-top:-8px}
 .mini a{position:relative;padding-top:12px;text-decoration:none;opacity:.64;transition:opacity .15s var(--ease)}
@@ -156,8 +156,10 @@ a{color:inherit}
   .notes{position:static;border-left:none;border-top:1px solid color-mix(in srgb,currentColor 24%,transparent);border-bottom:1px solid color-mix(in srgb,currentColor 24%,transparent);padding:12px 0}
   .room-head{grid-template-columns:minmax(0,1fr)}
   .room-head .big{text-align:left}
+  .room-head .big small{white-space:normal}
   .bar .mini{order:1;width:100%;justify-content:space-between;margin-top:8px}
   .bar .mini a{padding-bottom:8px}
+  .bar .mini.at-home{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .card.later{opacity:1;transform:none}}
 </style>
@@ -166,7 +168,7 @@ a{color:inherit}
 <div class="shell">
   <header class="bar">
     <a href="#home" class="name">Prem Doshi</a>
-    <nav class="mini mono" id="mini" aria-label="Sections" hidden></nav>
+    <nav class="mini mono" id="mini" aria-label="Quick links"></nav>
     <span class="mono muted" id="clock">Mahwah, NJ</span>
   </header>
 
@@ -313,12 +315,15 @@ function renderRoom(r){
   });
 }
 
+/* "← Back", the name and Esc go to the top of the home page. The browser's own Back button returns to where you were. */
+let toTop=false;
 function route(){
   const r = byId[location.hash.slice(1)];
-  $('mini').hidden = !r;
+  $('mini').classList.toggle('at-home', !r);
   $('mini').querySelectorAll('a').forEach(a=>{ if(r && a.hash==='#'+r.id) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   if(r){ $('home').hidden=true; $('room').hidden=false; paint(r); renderRoom(r); window.scrollTo(0,0); }
-  else { $('room').hidden=true; $('home').hidden=false; paint(null); reset(); }
+  else { $('room').hidden=true; $('home').hidden=false; paint(null); reset(); if(toTop) window.scrollTo(0,0); }
+  toTop=false;
 }
 
 /* ink: only for a real click or tap. Keyboard, Back and links from elsewhere change the page at once. */
@@ -326,6 +331,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 let tap=null, inks=0;
 addEventListener('click',e=>{
   const a = e.target.closest('a[href^="#"]');
+  toTop = !!a && a.hash==='#home' && location.hash!=='#home';
   tap = a && e.detail>0 ? {x:e.clientX, y:e.clientY, t:performance.now()} : null;
 });
 addEventListener('hashchange',()=>{
@@ -340,7 +346,7 @@ addEventListener('hashchange',()=>{
     {duration:480, easing:'cubic-bezier(.4,0,.2,1)', pseudoElement:'::view-transition-new(root)'})).catch(()=>{});
   vt.finished.finally(()=>{ if(n===inks) root.classList.remove('ink'); });
 });
-addEventListener('keydown',e=>{ if(e.key==='Escape' && byId[location.hash.slice(1)]) location.hash='home'; });
+addEventListener('keydown',e=>{ if(e.key==='Escape' && byId[location.hash.slice(1)]){ toTop=true; location.hash='home'; } });
 route();
 
 function tick(){ try{ $('clock').textContent='Mahwah, NJ · '+new Date().toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}); }catch(e){} }
