@@ -28,7 +28,7 @@ const sameBase = (a = {}, b = {}) => PARTS.every(p => (a[p] || 0) === (b[p] || 0
 
 /* ---------------- what's shown ---------------- */
 
-const LABEL = { out: 'Sign in with Google', synced: 'Account', saving: 'Account', offline: 'Not synced yet', choose: 'Not synced yet' };
+const LABEL = { synced: 'Account', saving: 'Account', offline: 'Not synced yet', choose: 'Not synced yet' };
 const SAY = {
   synced: 'Signed in. Your letters are saved to your account and show up on any device where you sign in.',
   saving: 'Signed in. Saving your latest letters…',
@@ -39,7 +39,8 @@ function show(s, msg) {
   if (s) state = s;
   const warn = state === 'offline' || state === 'choose';
   $('acct').hidden = false;
-  $('acctLab').textContent = LABEL[state];
+  if (state === 'out') { const l = document.createElement('span'); l.className = 'long'; l.textContent = ' with Google'; $('acctLab').replaceChildren('Sign in', l); } else { $('acctLab').textContent = LABEL[state]; $('nudge').hidden = true; }
+  $('acctBtn').toggleAttribute('data-out', state === 'out');
   $('acctBtn').toggleAttribute('data-warn', warn);
   $('acctBtn').setAttribute('aria-label', state === 'out' ? 'Sign in with Google' : `Account, ${warn ? 'not synced yet' : 'synced'}`);
   $('acctOut').hidden = $('skillAcct').hidden = state !== 'out';
@@ -52,9 +53,27 @@ function show(s, msg) {
   if (msg !== undefined) $('acctMsg').textContent = msg;
 }
 const panel = open => { $('acctBox').hidden = !open; $('acctBtn').setAttribute('aria-expanded', open); if (!open) $('acctMsg').textContent = ''; };
-$('acctBtn').onclick = () => panel($('acctBox').hidden);
+$('acctBtn').onclick = () => { $('nudge').hidden = true; panel($('acctBox').hidden); };
 addEventListener('pointerdown', e => { if (!$('acct').contains(e.target) && !$('pick').open) panel(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('acctBox').hidden) { panel(false); $('acctBtn').focus(); } });
+
+/* ---------------- the "save your letters" box ---------------- */
+
+// Shows on the first visit (after the tutorial) and again when a set of letters is finished. It steps aside
+// while someone draws, and once it has been closed twice it stays away.
+const ASKED = 'handmaker-asked';
+const asked = () => { try { return +localStorage.getItem(ASKED) || 0; } catch { return 0; } };
+let ready = false;    // true once the server says nobody is signed in
+function nudge(done) {
+  if (!ready || state !== 'out' || asked() > (done ? 1 : 0) || $('tour').open || !$('acctBox').hidden) return;
+  $('nudgeT').textContent = done ? 'Nice work! Now save your letters' : 'Save your letters';
+  $('nudge').hidden = false;
+}
+const closeNudge = () => { $('nudge').hidden = true; try { localStorage.setItem(ASKED, asked() + 1); } catch {} };
+$('nudgeX').onclick = closeNudge;
+$('tour').addEventListener('close', () => nudge());
+$('pad').addEventListener('pointerdown', () => { $('nudge').hidden = true; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('nudge').hidden && !document.querySelector('dialog[open]')) closeNudge(); });
 
 /* ---------------- keeping the device and the account in step ---------------- */
 
@@ -129,6 +148,7 @@ const later = () => { clearTimeout(timer); timer = setTimeout(flush, DEBOUNCE); 
 window.HandSync = {
   changed() { if (!account) return; link.pending = true; keep(); if (state === 'synced') show('saving'); if (state !== 'choose') later(); },
   signedIn: () => !!account,
+  finished: () => nudge(true),
 };
 
 /* ---------------- both sides have different letters: ask ---------------- */
@@ -213,7 +233,10 @@ document.addEventListener('visibilitychange', () => {
   if (!info.signedIn) {
     if (link.account) { link = {}; keep(); }
     show('out', said);
-    if (said) panel(true);
+    ready = true;
+    if (said) return panel(true);
+    await App.ready;
+    nudge();
     return;
   }
   account = info.account;
