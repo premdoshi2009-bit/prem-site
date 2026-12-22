@@ -41,6 +41,7 @@ function show(s, msg) {
   $('acct').hidden = false;
   if (state === 'out') { const l = document.createElement('span'); l.className = 'long'; l.textContent = ' with Google'; $('acctLab').replaceChildren('Sign in', l); } else { $('acctLab').textContent = LABEL[state]; $('nudge').hidden = true; }
   $('acctBtn').toggleAttribute('data-out', state === 'out');
+  if (state === 'out') $('acctBtn').removeAttribute('aria-expanded'); else $('acctBtn').setAttribute('aria-expanded', !$('acctBox').hidden);
   $('acctBtn').toggleAttribute('data-warn', warn);
   $('acctBtn').setAttribute('aria-label', state === 'out' ? 'Sign in with Google' : `Account, ${warn ? 'not synced yet' : 'synced'}`);
   $('acctOut').hidden = $('skillAcct').hidden = state !== 'out';
@@ -52,8 +53,13 @@ function show(s, msg) {
     : 'Photos stay in this browser. Your letters are saved to your account. Only copy handwriting that\'s yours.';
   if (msg !== undefined) $('acctMsg').textContent = msg;
 }
-const panel = open => { $('acctBox').hidden = !open; $('acctBtn').setAttribute('aria-expanded', open); if (!open) $('acctMsg').textContent = ''; };
-$('acctBtn').onclick = () => { $('nudge').hidden = true; panel($('acctBox').hidden); };
+const panel = open => { $('acctBox').hidden = !open; if (state !== 'out') $('acctBtn').setAttribute('aria-expanded', open); if (!open) $('acctMsg').textContent = ''; };
+// Signed out, the button goes straight to Google. Signed in, it opens the account box.
+$('acctBtn').onclick = async () => {
+  if (state !== 'out') return panel($('acctBox').hidden);
+  await App.saveInk().catch(() => {});
+  location.href = API + 'login';
+};
 addEventListener('pointerdown', e => { if (!$('acct').contains(e.target) && !$('pick').open) panel(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('acctBox').hidden) { panel(false); $('acctBtn').focus(); } });
 

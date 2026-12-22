@@ -1,7 +1,48 @@
 """Write text in the handwriting stored in assets/hand.json."""
 import re,math,random,os,json,argparse,numpy as np
 try: import cairocffi as cairo
-except (ImportError,OSError): import cairo # pycairo draws the same page
+except (ImportError,OSError):
+    try: import cairo # pycairo draws the same page
+    except (ImportError,OSError): cairo=None # no internet to install either: matplotlib draws the same page
+class Mpl:
+    """the few cairo calls this script makes, drawn with matplotlib"""
+    FORMAT_RGB24=0
+    class Surface:
+        def __init__(s,w,h,pdf=None):
+            import matplotlib;matplotlib.use('Agg')
+            s.w,s.h,s.pdf,s.k=w,h,None,1;s.new()
+            if pdf:
+                from matplotlib.backends.backend_pdf import PdfPages
+                s.pdf=PdfPages(pdf)
+        def new(s):
+            from matplotlib.figure import Figure
+            s.fig=Figure(figsize=(s.w/72,s.h/72),dpi=72)
+        def finish(s): s.pdf.close()
+        def write_to_png(s,n): s.fig.savefig(n,dpi=72)
+    @staticmethod
+    def PDFSurface(n,w,h): return Mpl.Surface(w,h,n)
+    @staticmethod
+    def ImageSurface(f,w,h): return Mpl.Surface(w,h)
+    class Context:
+        def __init__(s,sf): s.sf=sf;s.k=1;s.lw=1;s.rgb=(0,0,0);s.v=[];s.c=[]
+        def scale(s,a,b): s.k=a
+        def set_source_rgb(s,*c): s.rgb=c
+        def set_line_width(s,w): s.lw=w
+        def pt(s,x,y): return (x*s.k/s.sf.w,1-y*s.k/s.sf.h)
+        def move_to(s,x,y): s.v.append(s.pt(x,y));s.c.append(1)
+        def line_to(s,x,y): s.v.append(s.pt(x,y));s.c.append(2)
+        def curve_to(s,*p): s.v+=[s.pt(*p[i:i+2]) for i in (0,2,4)];s.c+=[4]*3
+        def close_path(s): s.v.append(s.v[-1]);s.c.append(79)
+        def paint(s): s.sf.fig.patch.set_facecolor(s.rgb)
+        def add(s,**k):
+            from matplotlib.path import Path;from matplotlib.patches import PathPatch
+            if s.v:
+                p=PathPatch(Path(s.v,s.c),transform=s.sf.fig.transFigure,**k);p.set_snap(False);s.sf.fig.add_artist(p)
+            s.v=[];s.c=[]
+        def stroke(s): s.add(fill=False,edgecolor=s.rgb,linewidth=s.lw*s.k,capstyle='butt')
+        def fill(s): s.add(facecolor=s.rgb,linewidth=0)
+        def show_page(s): s.sf.pdf.savefig(s.sf.fig);s.sf.new()
+cairo=cairo or Mpl
 def path(c,cs):
     """closed quadratic B-spline through contour control points"""
     for p in cs:
@@ -288,49 +329,82 @@ def leaves(nodes):
         else:
             for e in n[1:]:
                 if isinstance(e,list): yield from leaves(e)
+SPOT=re.compile(r'\s*@(page|at\s+(-?[\d.]+)%?[\s,]+(-?[\d.]+)%?((?:\s+(?:width|tilt|size)\s+-?[\d.]+%?)*))\s*$') # '@at 40 25 width 30 tilt 5 size 2'
 def missing(t):
-    return sorted({c for l in t.split('\n') for w in words(l) for c in leaves(tokens(w)) if c not in SHEET and c not in HW})
+    return sorted({c for l in t.split('\n') if not SPOT.match(l) for w in words(l) for c in leaves(tokens(w)) if c not in SHEET and c not in HW})
 PAPERS={ # page size, line pitch, first baseline, left, right margin (points), default lowercase height (mm)
  'lined':(612,792,20.126,90.71,87.87,25.5,2.75),'grid':(612,792,20.126,90.71,56.69,25.5,2.75),'blank':(612,792,20.126,90.71,56.69,25.5,2.75),
  'notebook':(455.04,588.45,16.0,47.6,14.2,20,2.0)}
 def render(text,out,paper='lined',mode='@MODE@',size=None,seed=None,dpi=200,ink=(.10,.10,.13)):
     W=Writer(mode,seed if seed is not None else random.randrange(10**6));r=W.r;M=W.m
-    PW,PH,pitch,top,left,rm,dsize=PAPERS[paper];right=PW-rm;u=(size or dsize)*72/25.4/XH;ind1=1.7*72/25.4
+    PW,PH,pitch,top0,left,rm,dsize=PAPERS[paper];top=top0;right=PW-rm;u=(size or dsize)*72/25.4/XH;ind1=1.7*72/25.4
     maxl=int((PH-top-.4*pitch)/pitch);bottom=PH-.35*pitch;pages=[[]];drift=0;lean=r.gauss(M['slope']*.45,M['slope']*.8)
     def start(ind):
         nonlocal drift,lean
         lean=M['slope']*.45+.85*(lean-M['slope']*.45)+r.gauss(0,M['slope']*.3);drift=.45*drift+r.gauss(0,M['edge']*.6)
         return left+ind*ind1+max(-4,drift),lean,r.random()*6
-    lines=[];big=False
-    for para in text.rstrip().split('\n'):
-        ind=len(para)-len(para.lstrip(' '));x0,sl,ph=start(ind);x=x0;cur=[];ws=words(para)
-        if not ws: lines.append(None);continue
-        for w in ws:
-            cs,e,b=W.word(w)
-            if x+e*u>right and x>x0+1: lines.append((cur,x0,sl,ph,big));cur=[];big=False;x0,sl,ph=start(ind);x=x0
-            cur.append((cs,x));big=big or b;x+=(e+max(190,r.gauss(M['space'],M['ss'])))*u
-        lines.append((cur,x0,sl,ph,big));big=False
-    step=1 if paper=='lined' else .5;row=-1.;low=0.;was=False;base=1.3 if paper!='notebook' else 1.
-    for L in lines: # every line gets the room its tallest root or fraction needs
-        if L is None: row=math.ceil(row-1e-6)+1;low=max(0,low-pitch);continue
-        cur,x0,sl,ph,tall=L;P=[p for cs,_ in cur for p in cs];hi=max(p[:,1].max() for p in P)*u;lo=-min(p[:,1].min() for p in P)*u
-        need=(low+hi+XH*.28*u)/pitch if tall or was else 1
-        row+=max(1,need);row=math.ceil(row/step-1e-6)*step if tall else math.ceil(row-1e-6)
-        if top+row*pitch+(lo if tall else 0)>bottom: pages.append([]);row=0. if not tall else float(math.ceil(max(0,(hi-top*.8)/pitch)))
-        for cs,x in cur:
-            by=top+row*pitch-base-(x-left)*sl+M['bounce']*.035*math.sin(x/88+ph)
-            pages[-1]+=[p*[u,-u]+[x,by] for p in cs]
-        low=lo;was=tall
+    def flow(text,spot=None):
+        """writes text down the page; a spot is one placed piece, which stays on its page. Returns the box around each word."""
+        lines=[];big=False;boxes=[]
+        for para in text.rstrip().split('\n'):
+            ind=len(para)-len(para.lstrip(' '));x0,sl,ph=start(ind);x=x0;cur=[];ws=words(para)
+            if not ws: lines.append(None);continue
+            for w in ws:
+                cs,e,b=W.word(w)
+                if x+e*u>right and x>x0+1: lines.append((cur,x0,sl,ph,big));cur=[];big=False;x0,sl,ph=start(ind);x=x0
+                cur.append((cs,x));big=big or b;x+=(e+max(190,r.gauss(M['space'],M['ss'])))*u
+            lines.append((cur,x0,sl,ph,big));big=False
+        step=1 if paper=='lined' else .5;row=-1.;low=0.;was=False;base=1.3 if paper!='notebook' else 1.
+        for L in lines: # every line gets the room its tallest root or fraction needs
+            if L is None: row=math.ceil(row-1e-6)+1;low=max(0,low-pitch);continue
+            cur,x0,sl,ph,tall=L;P=[p for cs,_ in cur for p in cs];hi=max(p[:,1].max() for p in P)*u;lo=-min(p[:,1].min() for p in P)*u
+            need=(low+hi+XH*.28*u)/pitch if tall or was else 1
+            row+=max(1,need);row=math.ceil(row/step-1e-6)*step if tall else math.ceil(row-1e-6)
+            if top+row*pitch+(lo if tall else 0)>bottom and not spot: pages.append([]);row=0. if not tall else float(math.ceil(max(0,(hi-top*.8)/pitch)))
+            for cs,x in cur:
+                by=top+row*pitch-base-(x-left)*sl+M['bounce']*.035*math.sin(x/88+ph)
+                q=[p*[u,-u]+[x,by] for p in cs]
+                if spot:
+                    t=math.radians(spot['tilt']);R=np.array([[math.cos(t),-math.sin(t)],[math.sin(t),math.cos(t)]]);q=[(p-[left,top])@R+[left,top] for p in q]
+                pages[-1]+=q;Q=np.vstack(q);boxes.append((*Q.min(0),*Q.max(0)))
+            low=lo;was=tall
+        return boxes
+    pieces=[];buf=[];spot=None;notes=[]
+    def put():
+        nonlocal left,right,top,u,drift,buf
+        t='\n'.join(buf).strip('\n');buf=[]
+        if not t.strip(): return
+        if not spot: flow(t);return
+        u=(spot.get('size') or size or dsize)*72/25.4/XH;left=spot['x']/100*PW;right=min(PW-12,left+spot['width']/100*PW);drift=0
+        top=spot['y']/100*PH+XH*1.75*u # the first line sits here, on a ruled line when the paper has them
+        if not spot['tilt'] and paper!='blank': top=top0+round((top-top0)/pitch)*pitch
+        while top<XH*1.75*u+6: top+=pitch
+        b=flow(t,spot);n=t.split('\n')[0].strip()[:30];pg=len(pages)
+        if any(x0<4 or y0<4 or x1>PW-4 or y1>PH-4 for x0,y0,x1,y1 in b): notes.append(f'"{n}" runs off the page')
+        for m,p2,b2 in pieces:
+            if p2==pg and any(p[0]<q[2]+3 and q[0]<p[2]+3 and p[1]<q[3] and q[1]<p[3] for p in b for q in b2): notes.append(f'"{n}" runs into "{m}"')
+        pieces.append((n,pg,b))
+    if not any(SPOT.match(l) for l in text.split('\n')): flow(text)
+    else:
+        for l in text.split('\n'):
+            m=SPOT.match(l)
+            if not m: buf.append(l);continue
+            put()
+            if m[1]=='page': pages.append([]);continue
+            spot=dict(x=float(m[2]),y=float(m[3]),width=100,tilt=0);o=m[4].replace('%','').split()
+            spot.update({k:float(v) for k,v in zip(o[::2],o[1::2])})
+        put()
+        for n in notes: print('Fix this:',n)
     def dr(c,pg):
         c.set_source_rgb(1,1,1);c.paint()
         if paper=='lined':
             c.set_line_width(.55);c.set_source_rgb(.62,.74,.88)
-            for i in range(maxl+1): c.move_to(0,top+i*pitch);c.line_to(PW,top+i*pitch);c.stroke()
+            for i in range(maxl+1): c.move_to(0,top0+i*pitch);c.line_to(PW,top0+i*pitch);c.stroke()
             c.set_source_rgb(.9,.5,.52);c.move_to(76.5,0);c.line_to(76.5,PH);c.stroke()
         elif paper=='grid':
             c.set_line_width(.4);c.set_source_rgb(.82,.84,.86)
             for i in range(int(PW/pitch)+1): c.move_to(i*pitch,0);c.line_to(i*pitch,PH);c.stroke()
-            for i in range(int(PH/pitch)+1): c.move_to(0,i*pitch+top%pitch);c.line_to(PW,i*pitch+top%pitch);c.stroke()
+            for i in range(int(PH/pitch)+1): c.move_to(0,i*pitch+top0%pitch);c.line_to(PW,i*pitch+top0%pitch);c.stroke()
         elif paper=='notebook':
             c.set_source_rgb(.9725,.9686,.9176);c.paint();c.set_line_width(.7);c.set_source_rgb(.8627,.8667,.8549)
             for i in range(30): c.move_to(15.6+(i-1)*16,0);c.line_to(15.6+(i-1)*16,PH);c.stroke()
