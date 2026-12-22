@@ -33,7 +33,7 @@ const SAY = {
   synced: 'Signed in. Your letters are saved to your account and show up on any device where you sign in.',
   saving: 'Signed in. Saving your latest letters…',
   offline: 'Not synced yet. Your letters are safe in this browser and will be saved to your account once the connection is back.',
-  choose: 'Not synced yet. This device and your account have different letters, so pick which to keep.',
+  choose: 'Not synced yet. This device has letters that aren\'t in your account.',
 };
 function show(s, msg) {
   if (s) state = s;
@@ -94,12 +94,12 @@ const check = () => run(async () => {
   if (link.account === account) {
     if (!link.pending) return take(server, theirs);                           // nothing new here: the account is newer
     if (sameBase(link.base, server.updated)) return upload(true);             // only this device changed
-    return ask(server, theirs);                                               // both changed since they were last in step
+    return combine(server, theirs);                                           // both changed since they were last in step
   }
   // First time this device is linked to this account.
   if (!count(server.parts)) return upload(true);                              // empty account: fill it from here
-  if (!App.raw().length) return take(server, theirs);                         // empty device: fill it from the account
-  return ask(server, theirs);                                                 // both have different letters
+  if (!extra(server).length) return take(server, theirs);                     // nothing here the account doesn't have
+  return ask(server, theirs);                                                 // letters drawn here before signing in
 });
 
 function settle(updated, theirs) {
@@ -151,19 +151,28 @@ window.HandSync = {
   finished: () => nudge(true),
 };
 
-/* ---------------- both sides have different letters: ask ---------------- */
+/* ---------------- both sides have different letters: combine them, or ask first ---------------- */
 
+const shape = r => JSON.stringify([r[0], r.slice(3)]);                       // the same drawing on both sides counts once
+const notIn = (list, other) => { const has = new Set(other.map(shape)); return list.filter(r => !has.has(shape(r))); };
+const extra = server => notIn(App.pack(App.raw()), PARTS.flatMap(p => server.parts[p] || []));
+
+// The account's letters plus this device's, on both. If another device saves meanwhile, the server says so and this runs again.
+function combine(server, theirs) {
+  const here = App.pack(App.raw());
+  App.replace(App.unpack([...notIn(PARTS.flatMap(p => server.parts[p] || []), here), ...here]));
+  link = { account, base: server.updated, pending: true }; keep(); sent = theirs; state = 'saving';
+  return upload(false);
+}
 function ask(server, theirs) {
   choice = { server, theirs };
-  const n = App.raw().length, m = count(server.parts), pieces = k => `${k} ${k === 1 ? 'piece' : 'pieces'}`;
-  $('keepHere').textContent = `Keep this device's (${pieces(n)})`;
-  $('keepAcct').textContent = `Keep my account's (${pieces(m)})`;
-  if (link.account === account) { link.pending = true; keep(); }
+  const n = extra(server).length;
+  $('pickP').textContent = `This device has ${n} ${n === 1 ? 'letter that isn\'t' : 'letters that aren\'t'} in your account yet. If you don't add ${n === 1 ? 'it, it' : 'them, they'}'ll be deleted from this device.`;
   show('choose');
   panel(false);
   if (!$('pick').open) $('pick').showModal();
 }
-$('keepHere').onclick = () => { $('pick').close(); if (!choice) return; choice = null; sent = {}; state = 'saving'; run(() => upload(true)); };
+$('keepBoth').onclick = () => { $('pick').close(); if (!choice) return; const c = choice; choice = null; run(() => combine(c.server, c.theirs)); };
 $('keepAcct').onclick = () => { $('pick').close(); if (!choice) return; const c = choice; choice = null; take(c.server, c.theirs); };
 $('pickLater').onclick = () => $('pick').close();
 $('pick').addEventListener('close', () => { if (state === 'choose') show('choose', ''); });
