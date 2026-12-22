@@ -135,7 +135,9 @@ a{color:inherit}
 .rooms-nav{display:flex;justify-content:space-between;align-items:center;gap:16px 32px;flex-wrap:wrap;border-top:1px solid color-mix(in srgb,currentColor 24%,transparent);padding-top:16px}
 .rooms-nav > a{text-decoration:none}
 .rooms-nav > a:hover{text-decoration:underline}
+/* the four rooms, in the top bar of every room. Pulled up so the bar stays the same height as on the home page */
 .mini{display:flex;gap:24px;flex-wrap:wrap}
+.bar .mini{align-self:flex-start;margin-top:-8px}
 .mini a{position:relative;padding-top:12px;text-decoration:none;opacity:.64;transition:opacity .15s var(--ease)}
 .mini a::before{content:"";position:absolute;top:0;left:0;width:24px;height:4px;border-radius:2px;background:var(--c);box-shadow:0 0 0 1px color-mix(in srgb,currentColor 56%,transparent)}
 @media (hover:hover){.mini a:hover{opacity:1}}
@@ -154,6 +156,8 @@ a{color:inherit}
   .notes{position:static;border-left:none;border-top:1px solid color-mix(in srgb,currentColor 24%,transparent);border-bottom:1px solid color-mix(in srgb,currentColor 24%,transparent);padding:12px 0}
   .room-head{grid-template-columns:minmax(0,1fr)}
   .room-head .big{text-align:left}
+  .bar .mini{order:1;width:100%;justify-content:space-between;margin-top:8px}
+  .bar .mini a{padding-bottom:8px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .card.later{opacity:1;transform:none}}
 </style>
@@ -162,6 +166,7 @@ a{color:inherit}
 <div class="shell">
   <header class="bar">
     <a href="#home" class="name">Prem Doshi</a>
+    <nav class="mini mono" id="mini" aria-label="Sections" hidden></nav>
     <span class="mono muted" id="clock">Mahwah, NJ</span>
   </header>
 
@@ -244,6 +249,8 @@ $('stack').innerHTML = ROOMS.map(r=>`<a class="card" href="#${r.id}" style="--c:
 
 $('plist').innerHTML = PROJECTS.map(x=>`<a class="proj" href="${x.href}"><span class="pname">${x.name}</span><span class="pline">${x.line}</span><span class="mono">Open →</span></a>`).join('');
 
+$('mini').innerHTML = ROOMS.map(r=>`<a href="#${r.id}" style="--c:${r.bg}">${r.label}</a>`).join('');
+
 /* phone: cards below the first screen rise in once as you reach them */
 if('IntersectionObserver' in window){
   const io = new IntersectionObserver(es=>{
@@ -289,10 +296,9 @@ function renderRoom(r){
     <div class="prose">${r.body}</div>
     <aside class="notes" id="notes" aria-live="polite">${noteDefault()}</aside>
   </div>
-  <nav class="rooms-nav" aria-label="Sections">
+  <div class="rooms-nav">
     <a class="mono" href="#home">← Back</a>
-    <div class="mini mono">${ROOMS.map(x=>`<a href="#${x.id}" style="--c:${x.bg}" ${x.id===r.id?'aria-current="page"':''}>${x.label}</a>`).join('')}</div>
-  </nav>`;
+  </div>`;
   el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
   const notes=$('notes');
   el.querySelectorAll('.term').forEach(t=>{
@@ -309,6 +315,8 @@ function renderRoom(r){
 
 function route(){
   const r = byId[location.hash.slice(1)];
+  $('mini').hidden = !r;
+  $('mini').querySelectorAll('a').forEach(a=>{ if(r && a.hash==='#'+r.id) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   if(r){ $('home').hidden=true; $('room').hidden=false; paint(r); renderRoom(r); window.scrollTo(0,0); }
   else { $('room').hidden=true; $('home').hidden=false; paint(null); reset(); }
 }
