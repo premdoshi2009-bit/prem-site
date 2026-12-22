@@ -61,11 +61,29 @@ button,input{font:inherit;color:inherit}
 .tries button{border:0;background:none;padding:2px 0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
 .tries button:hover{text-decoration-color:currentColor}
 
-/* status and messages */
-.status{display:flex;flex-direction:column;gap:8px}
-.status:empty{display:none}
-.track{height:2px;background:var(--line);border-radius:1px;overflow:hidden;max-width:560px}
-.fill{height:100%;width:0;background:var(--fg);transition:width .3s var(--ease)}
+/* messages for screen readers; the visible progress line sits under the company name */
+.status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Progress: what the page is doing, how far along it is, and a bar. When everything is in, the same line
+   holds the counts, so nothing below it moves. It stays in view while you scroll until loading ends. */
+.progress{position:relative;padding:8px 0 28px;font-variant-numeric:tabular-nums}
+.progress.on{position:sticky;top:0;z-index:2;background:var(--bg);box-shadow:-8px 0 0 var(--bg),8px 0 0 var(--bg)}
+.track{position:absolute;left:0;right:0;top:36px;height:3px;background:var(--line);border-radius:2px;overflow:hidden;max-width:560px}
+.fill{height:100%;width:0;background:var(--fg);transition:width .4s var(--ease)}
+
+/* Placeholders in the shape of the reviews that are still loading */
+.sk{display:block;border-radius:4px;background:color-mix(in srgb,var(--fg) 11%,transparent);animation:sk 1.6s ease-in-out infinite}
+@keyframes sk{50%{opacity:.45}}
+.company h2 .sk{display:inline-block;width:min(9em,80%);height:.8em}
+.company .facts .sk{width:220px;height:12px;margin:4px 0}
+.sk-thread{border-bottom:1px solid var(--line-strong);padding:20px 0}
+.sk-ttl{height:18px;margin:5px 0 6px;width:min(420px,72%)}
+.sk-meta{height:12px;margin:12px 0 4px;width:min(300px,58%)}
+.sk-letter{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 24px;padding-top:24px}
+.sk-letter .sk{height:12px;margin:4px 0}
+.sk-letter > .sk{width:84px}
+.sk-letter div{padding-left:24px;border-left:1px solid var(--line-strong)}
+.sk-letter div .sk + .sk{margin-top:12px}
 .note{border-left:2px solid var(--fg);padding:4px 0 4px 16px;display:flex;flex-direction:column;gap:8px;max-width:62ch}
 .note h2{margin:0;font-size:22px;line-height:1.25;font-weight:500}
 .note p{margin:0}
@@ -119,7 +137,9 @@ footer p{margin:0;max-width:72ch}
 
 @media (max-width:640px){
   .search button{padding:0 16px}
-  .thread > summary{padding:16px 0}
+  .thread > summary,.sk-thread{padding:16px 0}
+  .sk-letter{grid-template-columns:minmax(0,1fr)}
+  .sk-letter > .sk{margin-left:24px}
   .ttl{font-size:20px}
   .letter{grid-template-columns:minmax(0,1fr);gap:2px}
   .letter .when{padding:0 0 0 24px;border-left:1px solid var(--line-strong)}
@@ -127,7 +147,7 @@ footer p{margin:0;max-width:72ch}
   .letter .body::before{top:-17px}
   .letter:last-child .body{border-left-color:transparent}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -704,11 +724,21 @@ let run = 0;
 const status = $('status'), result = $('result'), input = $('q'), go = $('go');
 
 function setBusy(b) { go.disabled = b; input.setAttribute('aria-busy', b ? 'true' : 'false'); }
+// What the page is doing now, and how much is done (0 to 1).
 function showProgress(text, frac) {
-  status.innerHTML = `<div class="mono">${esc(text)}</div><div class="track"><div class="fill" style="width:${Math.round((frac || 0) * 100)}%"></div></div>`;
+  const p = $('progress'); if (!p) return;
+  p.querySelector('.ptext').textContent = text;
+  p.querySelector('.fill').style.width = `${Math.round((frac || 0) * 100)}%`;
+  p.querySelector('.track').setAttribute('aria-valuenow', Math.round((frac || 0) * 100));
+}
+const progressHtml = () => `<div class="progress mono on" id="progress"><div class="ptext"></div><div class="track" role="progressbar" aria-label="Loading letters" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div></div>`;
+const skLetter = w => `<div class="sk-letter"><span class="sk"></span><div><span class="sk" style="width:38%"></span><span class="sk" style="width:${w}%"></span><span class="sk" style="width:${w - 14}%"></span></div></div>`;
+const skThread = open => `<div class="sk-thread" aria-hidden="true"><span class="sk sk-ttl"></span><span class="sk sk-meta"></span>${open ? skLetter(94) + skLetter(86) : ''}</div>`;
+function showSkeleton() {
+  result.innerHTML = `<section class="company" aria-hidden="true"><h2><span class="sk"></span></h2><div class="facts"><span class="sk"></span></div></section>${progressHtml()}<div class="threads">${skThread(true).repeat(3)}</div>`;
 }
 function showNote(title, text, retry) {
-  status.innerHTML = '';
+  status.textContent = '';
   result.innerHTML = `<div class="note" role="alert"><h2>${esc(title)}</h2><p>${esc(text)}</p>${retry ? '<button class="textbtn mono" type="button" id="retry">Try again</button>' : ''}</div>`;
   if (retry) $('retry').onclick = retry;
 }
@@ -721,8 +751,9 @@ async function lookup(q, push = true) {
   if (push) history.pushState({q}, '', `?q=${encodeURIComponent(q)}`);
   document.title = `${q} · SEC comment letters`;
   setBusy(true);
-  result.innerHTML = '';
-  showProgress(`Looking up ${q}…`, 0.02);
+  showSkeleton();
+  showProgress(`Finding ${q} on the SEC’s site…`, 0.03);
+  status.textContent = `Finding ${q} on the SEC’s site`;
   let data;
   try {
     data = await api(`/api/sec/company?q=${encodeURIComponent(q)}`);
@@ -735,7 +766,7 @@ async function lookup(q, push = true) {
   }
   if (my !== run) return;
   if (data.choices) {
-    setBusy(false); status.innerHTML = '';
+    setBusy(false); status.textContent = '';
     result.innerHTML = `<div class="note"><h2>A few companies match “${esc(q)}”</h2><p>Pick one.</p></div>
       <div class="choices" style="margin-top:16px">${data.choices.map(c => `<button type="button" data-q="${esc(c.ticker || c.cik)}"><span class="cn">${esc(c.name)}</span><span class="mono muted">${esc(c.ticker)}</span></button>`).join('')}</div>`;
     result.querySelectorAll('[data-q]').forEach(b => b.onclick = () => lookup(b.dataset.q));
@@ -743,8 +774,8 @@ async function lookup(q, push = true) {
   }
   document.title = `${data.name} · SEC comment letters`;
   if (!data.letters.length) {
-    setBusy(false); status.innerHTML = '';
-    result.innerHTML = companyHead(data, 0, 0) + `<div class="note" style="margin-top:24px"><h2>No comment letters on EDGAR</h2><p>${esc(data.name)} has no SEC comment letters or responses on EDGAR. Either the SEC hasn’t reviewed its filings with comments, or the letters aren’t public yet.</p></div>`;
+    setBusy(false); status.textContent = '';
+    result.innerHTML = companyHead(data) + `<div class="note" style="margin-top:24px"><h2>No comment letters on EDGAR</h2><p>${esc(data.name)} has no SEC comment letters or responses on EDGAR. Either the SEC hasn’t reviewed its filings with comments, or the letters aren’t public yet.</p></div>`;
     return;
   }
   try {
@@ -756,52 +787,41 @@ async function lookup(q, push = true) {
   }
 }
 
+const pause = ms => new Promise(r => setTimeout(r, ms));
+// Runs at most n of the given jobs at once, in the order they were added.
+function pool(n) {
+  let on = 0; const waiting = [];
+  const next = () => { while (on < n && waiting.length) { on++; const [fn, ok, no] = waiting.shift(); fn().then(ok, no).finally(() => { on--; next(); }); } };
+  return fn => new Promise((ok, no) => { waiting.push([fn, ok, no]); next(); });
+}
+
+const STALL_MS = 2500;   // a group of letters normally takes about a second; past this, start the next one meanwhile
+const MAX_GROUPS = 3;    // groups being waited on at once, to stay under SEC's request limit
+const PDFS_AT_ONCE = 3;
+
+// Reads letters newest first and shows each review as soon as its letters are in.
 async function loadLetters(data, my) {
   const letters = data.letters.map(x => ({...x}));
   const byAcc = new Map(letters.map(L => [L.acc, L]));
-  const total = letters.length;
-  let done = 0;
-  const failed = [];
-  const tick = () => showProgress(`Reading ${total} letter${total === 1 ? '' : 's'} from SEC… ${done} of ${total}`, 0.05 + 0.95 * done / total);
-  tick();
-  const pdfs = [], retry = [];
-  for (let i = 0; i < letters.length; i += 8) {
-    const batch = letters.slice(i, i + 8);
-    let res;
-    for (let attempt = 0; attempt < 2 && !res; attempt++) {
-      try { res = await api(`/api/sec/letters?cik=${data.cik}&a=${batch.map(L => L.acc).join(',')}`); }
-      catch (e) { if (attempt) res = { letters: batch.map(L => ({acc: L.acc, error: e.message})) }; else await new Promise(r => setTimeout(r, 1500)); }
-      if (my !== run) return;
+  const total = letters.length, failed = [], retry = [], pdfJobs = [];
+  const inPool = pool(PDFS_AT_ONCE);
+  let done = 0, doing = 'Pulling letters from the SEC…', lastMove = Date.now(), drawTimer = 0;
+
+  result.innerHTML = companyHead(data) + progressHtml() + '<div class="threads" id="threads"></div>';
+  status.textContent = `Pulling ${total} letter${total === 1 ? '' : 's'} from the SEC`;
+  const view = new Map();
+  const tick = () => showProgress(`${Date.now() - lastMove > 4000 ? 'SEC is slow, still pulling…' : doing} ${done} of ${total}`, 0.05 + 0.95 * done / total);
+  const draw = () => { drawTimer = 0; if (my === run) drawPartial(data, letters, view); };
+  const ready = L => { L.ready = true; done++; lastMove = Date.now(); tick(); drawTimer ||= setTimeout(draw, 80); };
+
+  const getGroup = async (group, tries) => {
+    for (let t = 1; ; t++) {
+      try { return (await api(`/api/sec/letters?cik=${data.cik}&a=${group.map(L => L.acc).join(',')}`)).letters; }
+      catch (e) { if (t >= tries || my !== run) return group.map(L => ({acc: L.acc, error: e.message})); await pause(1500); }
     }
-    for (const info of res.letters) {
-      const L = byAcc.get(info.acc); if (!L) continue;
-      if (info.error) { retry.push(L); continue; }
-      if (info.kind === 'pdf') { pdfs.push([L, info]); continue; }
-      analyze(L, info, data.name); done++;
-    }
-    tick();
-  }
-  // Letters SEC didn't answer the first time get one more try after a short pause.
-  if (retry.length) {
-    await new Promise(r => setTimeout(r, 2000));
+  };
+  const readPdf = async (L, info) => {
     if (my !== run) return;
-    for (let i = 0; i < retry.length; i += 8) {
-      const batch = retry.slice(i, i + 8);
-      let res;
-      try { res = await api(`/api/sec/letters?cik=${data.cik}&a=${batch.map(L => L.acc).join(',')}`); }
-      catch (e) { res = { letters: batch.map(L => ({acc: L.acc, error: e.message})) }; }
-      if (my !== run) return;
-      for (const info of res.letters) {
-        const L = byAcc.get(info.acc); if (!L) continue;
-        if (info.error) { failed.push(L); L.failed = true; analyze(L, {}, data.name); done++; continue; }
-        if (info.kind === 'pdf') { pdfs.push([L, info]); continue; }
-        analyze(L, info, data.name); done++;
-      }
-      tick();
-    }
-  }
-  // PDFs after the text letters, so the decoded copies are already cached on the server.
-  for (const [L, info] of pdfs) {
     let text = '';
     try { text = await PDFText.extract(await api(`/api/sec/pdf?cik=${data.cik}&a=${L.acc}&name=${encodeURIComponent(info.file || L.doc)}`, 'buf')); }
     catch (e) { failed.push(L); L.failed = true; }
@@ -809,17 +829,51 @@ async function loadLetters(data, my) {
     const usable = (text.match(/[A-Za-z]/g) || []).length > 60;
     analyze(L, usable ? {...info, head: text.slice(0, 6000), tail: text.length > 6000 ? text.slice(-2500) : ''} : info, data.name);
     if (!usable && !L.failed) L.scanned = true;
-    done++; tick();
-  }
+    ready(L);
+  };
+  const take = (infos, lastTry) => {
+    if (my !== run) return;
+    for (const info of infos) {
+      const L = byAcc.get(info.acc); if (!L || L.ready) continue;
+      if (info.error && !lastTry) { retry.push(L); continue; }
+      if (info.error) { failed.push(L); L.failed = true; analyze(L, {}, data.name); ready(L); continue; }
+      // The short wait lets the server finish saving its copy of the PDF, so reading it isn't another trip to SEC.
+      if (info.kind === 'pdf') { pdfJobs.push(pause(300).then(() => inPool(() => readPdf(L, info)))); continue; }
+      analyze(L, info, data.name); ready(L);
+    }
+  };
+
+  tick(); draw();
+  const clock = setInterval(() => { if (my === run) tick(); }, 1000);
+  try {
+    const waiting = new Set(), groups = [];
+    for (let i = 0; i < total; i += 8) {
+      const job = getGroup(letters.slice(i, i + 8), 2).then(infos => take(infos, false)).finally(() => waiting.delete(job));
+      waiting.add(job); groups.push(job);
+      // Normally one group at a time. If SEC stalls on one, move on and let it catch up.
+      await Promise.race([job, pause(STALL_MS)]);
+      while (waiting.size >= MAX_GROUPS) await Promise.race(waiting);
+      if (my !== run) return;
+    }
+    await Promise.all(groups);
+    // Letters SEC didn't answer the first time get one more try after a short pause.
+    if (retry.length) {
+      doing = 'Asking the SEC again…'; tick();
+      await pause(2000);
+      for (let i = 0; i < retry.length && my === run; i += 8) take(await getGroup(retry.slice(i, i + 8), 1), true);
+    }
+    if (my !== run) return;
+    doing = 'Reading the PDF letters…'; tick();
+    await Promise.all(pdfJobs);
+  } finally { clearInterval(clock); clearTimeout(drawTimer); }
+  if (my !== run) return;
   setBusy(false);
-  status.innerHTML = '';
-  render(data, letters, failed);
+  render(data, letters, failed, view);
 }
 
-function companyHead(data, nThreads, nLetters, span) {
+function companyHead(data) {
   const facts = [`CIK ${data.cik}`, data.tickers.join(', '), data.exchanges.join(', ')].filter(Boolean);
-  const counts = nLetters ? `<div class="facts mono">${nThreads} review${nThreads === 1 ? '' : 's'} · ${nLetters} letter${nLetters === 1 ? '' : 's'}${span ? ` · ${span}` : ''}</div>` : '';
-  return `<section class="company"><h2>${esc(data.name)}</h2><div class="facts mono muted">${facts.map(esc).join('<span aria-hidden="true">·</span>')}</div>${counts}</section>`;
+  return `<section class="company"><h2>${esc(data.name)}</h2><div class="facts mono muted">${facts.map(esc).join('<span aria-hidden="true">·</span>')}</div></section>`;
 }
 
 function letterHtml(L, cik) {
@@ -848,16 +902,9 @@ function letterHtml(L, cik) {
   </li>`;
 }
 
-function render(data, letters, failed) {
-  const { threads, others } = buildThreads(letters, data.index || {});
-  const years = letters.map(L => L.date.slice(0, 4)).sort();
-  const span = years.length ? (years[0] === years[years.length - 1] ? years[0] : `${years[0]} to ${years[years.length - 1]}`) : '';
-  let html = companyHead(data, threads.length, letters.length, span);
-  if (failed.length) html += `<p class="warn mono" style="margin-top:16px">SEC didn’t answer for ${failed.length} letter${failed.length === 1 ? '' : 's'}, so ${failed.length === 1 ? 'it has' : 'they have'} no preview and the grouping may be off. <button class="textbtn mono" type="button" id="again">Try again</button></p>`;
-  html += `<div class="threads" style="margin-top:28px">`;
-  threads.forEach((t, i) => {
-    const n = t.letters.length, d = days(t.first, t.last);
-    html += `<details class="thread"${i < 3 ? ' open' : ''}>
+function threadHtml(t, cik) {
+  const n = t.letters.length, d = days(t.first, t.last);
+  return `<details class="thread">
       <summary>
         <h3 class="ttl">${esc(t.label || 'Filing not named in the letters')}</h3>
         <span class="toggle" aria-hidden="true"></span>
@@ -867,10 +914,57 @@ function render(data, letters, failed) {
           <span class="state${t.closed ? ' closed' : ''}"><i></i>${t.closed ? 'Closed by SEC' : 'No closing letter on EDGAR'}</span>
         </div>
       </summary>
-      <ol class="letters">${t.letters.map(L => letterHtml(L, data.cik)).join('')}</ol>
+      <ol class="letters">${t.letters.map(L => letterHtml(L, cik)).join('')}</ol>
     </details>`;
+}
+
+// Puts rows into the list, leaving any that haven't changed exactly as they are, so a review someone
+// opened, closed or is reading stays that way while the rest load.
+function fillList(rows, view) {
+  const list = $('threads'), next = new Map();
+  rows.forEach((row, i) => {
+    let v = view.get(row.key);
+    if (!v || v.html !== row.html) {
+      const box = document.createElement('div'); box.innerHTML = row.html;
+      const el = box.firstElementChild;
+      if (el.tagName === 'DETAILS') el.open = v ? v.el.open : i < 3;
+      v = {html: row.html, el};
+    }
+    next.set(row.key, v);
   });
-  html += `</div>`;
+  const keep = new Set([...next.values()].map(v => v.el));
+  for (const el of [...list.children]) if (!keep.has(el)) el.remove();
+  let i = 0; for (const el of keep) { if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null); i++; }
+  view.clear(); next.forEach((v, k) => view.set(k, v));
+}
+const threadRow = (t, cik) => ({key: t.letters[0].acc, html: threadHtml(t, cik)});
+
+// While letters are still coming in: show the reviews that look complete, and placeholders for the rest.
+// A review waits if a letter that hasn't loaded yet is close enough in time to belong to it.
+const NEAR_DAYS = 150;
+function drawPartial(data, letters, view) {
+  const pending = letters.filter(L => !L.ready);
+  const { threads } = buildThreads(letters.filter(L => L.ready), data.index || {});
+  const waits = t => pending.some(L => days(L.date, t.first) <= NEAR_DAYS && days(t.last, L.date) <= NEAR_DAYS);
+  const rows = threads.map((t, i) => waits(t) ? null : threadRow(t, data.cik));
+  while (rows.length && !rows[rows.length - 1]) rows.pop();
+  const more = pending.length ? Math.max(2, 3 - rows.length) : 0;
+  for (let i = 0; i < more; i++) rows.push(null);
+  fillList(rows.map((r, i) => r || {key: `sk${i}`, html: skThread(i < 3)}), view);
+}
+
+function render(data, letters, failed, view) {
+  const { threads, others } = buildThreads(letters, data.index || {});
+  const years = letters.map(L => L.date.slice(0, 4)).sort();
+  const span = years.length ? (years[0] === years[years.length - 1] ? years[0] : `${years[0]} to ${years[years.length - 1]}`) : '';
+  const nT = threads.length, nL = letters.length;
+  const counts = `${nT} review${nT === 1 ? '' : 's'} · ${nL} letter${nL === 1 ? '' : 's'}${span ? ` · ${span}` : ''}`;
+  const p = $('progress');
+  p.classList.remove('on'); p.textContent = counts;
+  status.textContent = `Done. ${counts}`;
+  if (failed.length) p.insertAdjacentHTML('afterend', `<p class="warn mono" style="margin:-12px 0 28px">SEC didn’t answer for ${failed.length} letter${failed.length === 1 ? '' : 's'}, so ${failed.length === 1 ? 'it has' : 'they have'} no preview and the grouping may be off. <button class="textbtn mono" type="button" id="again">Try again</button></p>`);
+  fillList(threads.map(t => threadRow(t, data.cik)), view);
+  let html = '';
   if (!threads.length) html += `<div class="note" style="margin-top:24px"><h2>No SEC reviews found</h2><p>EDGAR only has letters from ${esc(data.name)} to the SEC, with no SEC comment letters to group them under. They are listed below.</p></div>`;
   if (others.length) {
     html += `<details class="thread"${threads.length ? '' : ' open'} style="margin-top:32px">
@@ -882,13 +976,13 @@ function render(data, letters, failed) {
       <ol class="letters">${others.map(L => letterHtml(L, data.cik)).join('')}</ol>
     </details>`;
   }
-  result.innerHTML = html;
+  $('threads').insertAdjacentHTML('afterend', html);
   if (failed.length) $('again').onclick = () => lookup(input.value, false);
 }
 
 $('form').addEventListener('submit', e => { e.preventDefault(); input.blur(); lookup(input.value); });
 document.querySelectorAll('.tries [data-q]').forEach(b => b.addEventListener('click', () => lookup(b.dataset.q)));
-window.addEventListener('popstate', () => { const q = new URLSearchParams(location.search).get('q'); if (q) lookup(q, false); else { run++; result.innerHTML = ''; status.innerHTML = ''; input.value = ''; setBusy(false); } });
+window.addEventListener('popstate', () => { const q = new URLSearchParams(location.search).get('q'); if (q) lookup(q, false); else { run++; result.innerHTML = ''; status.textContent = ''; input.value = ''; setBusy(false); } });
 { const q = new URLSearchParams(location.search).get('q'); if (q) lookup(q, false); }
 </script>
 </body>
