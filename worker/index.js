@@ -5,7 +5,7 @@
 //   GET /api/sec/company?q=AAPL         company + list of comment letters (UPLOAD / CORRESP)
 //   GET /api/sec/letters?cik=..&a=..    text of up to 8 letters (accession numbers, comma separated)
 //   GET /api/sec/pdf?cik=..&a=..&name=  a letter's PDF, for letters that SEC only publishes as PDF
-//   GET /api/sec/suggest?q=app          up to 8 companies for the search box
+//   GET /api/sec/suggest?q=app          up to 8 companies for the search box; add &old=1 for ones without a ticker
 //   GET /api/sec/letter?cik=..&a=..     one letter in full, for reading on the page
 //   GET /api/sec/search?q=..&by=sec     letters from every company that contain a phrase (by=sec or by=co)
 //   GET /api/sec/new                    the last days EDGAR published filings; add ?d=20261221 for that day's letters
@@ -225,7 +225,7 @@ function resolveQuery(q, rows) {
 const SKIP_FORM = /^(3|4|5|144|424|FWP|SC 13|13F|D$|D\/A|CORRESP|UPLOAD|SD|EFFECT|S-8|IRANNOTICE|25-NSE|15-1|CERT|8-A12)/;
 
 async function loadCompany(cik, c) {
-  const key = `company-v1-${cik}`;
+  const key = `company-v2-${cik}`;
   const cachedText = await cacheGetText(c, key);
   if (cachedText) return cachedText;
 
@@ -264,6 +264,7 @@ async function loadCompany(cik, c) {
 
   const text = JSON.stringify({
     cik: Number(cik), name: sub.name, tickers: sub.tickers || [], exchanges: sub.exchanges || [],
+    former: (sub.formerNames || []).map(f => [String(f.name || ''), String(f.to || '').slice(0, 10)]).filter(f => f[0]),
     letters, index, fetched: new Date().toISOString(),
   });
   cachePut(c, key, text, TTL.company);
@@ -276,7 +277,14 @@ async function company(url, c) {
   const res = /^\d{1,10}$/.test(q) ? { cik: Number(q) } : resolveQuery(q, await loadTickers(c));
   if (res.choices) return json({ choices: res.choices }, 200, 3600);
   const notFound = () => json({ error: 'not_found', message: `No company on EDGAR matches “${q}”.` }, 404);
-  if (!res.cik) return notFound();
+  if (!res.cik) {
+    // Not trading under a ticker today: it may have been bought, gone bankrupt or gone private.
+    const old = await oldCompanies(q, c);
+    const same = old.filter(x => normName(x.name) === normName(q));
+    if (old.length === 1 || same.length === 1) res.cik = (same[0] || old[0]).cik;
+    else if (old.length) return json({ choices: old.slice(0, 12) }, 200, 3600);
+    else return notFound();
+  }
   const text = await loadCompany(res.cik, c);
   if (!text) return notFound();
   return new Response(text, {
@@ -288,6 +296,7 @@ async function company(url, c) {
 async function suggest(url, c) {
   const q = (url.searchParams.get('q') || '').trim().toLowerCase().slice(0, 40);
   if (!q) return json({ companies: [] }, 200, 3600);
+  if (url.searchParams.get('old')) return json({ companies: q.length < 3 ? [] : (await oldCompanies(q, c)).slice(0, 4) }, 200, 3600);
   const t = q.replace(/[./\s]/g, '-');
   const best = new Map();
   for (const [ticker, cik, title] of await loadTickers(c)) {
@@ -304,6 +313,39 @@ async function suggest(url, c) {
   const companies = [...best.values()].sort((a, b) => a.rank - b.rank).slice(0, 8)
     .map(({ ticker, cik, name }) => ({ ticker, cik, name }));
   return json({ companies }, 200, 3600);
+}
+
+// Companies found by a name today's ticker list doesn't have: ones that stopped trading, and ones that changed their name.
+async function oldCompanies(q, c) {
+  q = q.toLowerCase().replace(/[^\p{L}\d&.' -]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const words = normName(q).split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const key = `old-v2-${encodeURIComponent(q)}`;
+  let text = await cacheGetText(c, key);
+  if (!text) {
+    const today = new Date().toISOString().slice(0, 10);
+    const buckets = await withRetry(async () => {
+      const r = await secFetch(`https://efts.sec.gov/LATEST/search-index?entityName=${encodeURIComponent(q)}&forms=UPLOAD,CORRESP&dateRange=custom&startdt=2001-01-01&enddt=${today}`, c);
+      const j = r && await readBody(r.json());
+      if (!j || !j.hits) throw new SecError('SEC\u2019s search is having trouble right now.', 502, true);
+      return ((j.aggregations || {}).entity_filter || {}).buckets || [];
+    }, `companies named ${q}`, 3, 700);
+    const listed = new Map(), found = new Map();
+    for (const [ticker, cik, title] of await loadTickers(c)) if (!listed.has(cik)) listed.set(cik, { ticker, title });
+    const fits = name => { const parts = normName(name).split(' '); return words.every(w => parts.some(p => p.startsWith(w))); };
+    for (const b of buckets) {
+      const m = /^(.*?)\s*(?:\([^()]*\)\s*)?\(CIK (\d+)\)$/.exec(String(b.key)); if (!m) continue;
+      const cik = Number(m[2]), name = m[1].trim(), now = listed.get(cik);
+      if (!fits(name) || (now && fits(now.title))) continue;   // the ticker list already finds it
+      const x = found.get(cik) || { ticker: now ? now.ticker : '', cik, name, now: now ? now.title : undefined, n: 0 };
+      x.n += Number(b.doc_count) || 0; found.set(cik, x);
+    }
+    // Names that start with what was typed first, then whoever has the most letters.
+    const lead = x => normName(x.name).startsWith(words.join(' ')) ? 0 : 1;
+    text = JSON.stringify([...found.values()].sort((a, b) => lead(a) - lead(b) || b.n - a.n).map(({ n, ...x }) => x));
+    cachePut(c, key, text, TTL.search);
+  }
+  return JSON.parse(text);
 }
 
 /* ---------------- letters ---------------- */

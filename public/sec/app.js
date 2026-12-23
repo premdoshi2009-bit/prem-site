@@ -8,11 +8,12 @@ const icon = name => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"
 // EDGAR writes many names in capitals ("FORD MOTOR CO"). Short words that could be initials stay as they are.
 const SMALL = {INC:'Inc', CO:'Co', CORP:'Corp', LTD:'Ltd', THE:'The', AND:'and', OF:'of', FOR:'for', COM:'Com', NEW:'New', AIR:'Air', OIL:'Oil', GAS:'Gas', BIG:'Big', SUN:'Sun', RED:'Red', BED:'Bed'};
 function pretty(name) {
-  const s = String(name || '').replace(/\s*\/[A-Z]{2,}\/?\s*$/, '');
+  const s = String(name || '').replace(/\s*[\/\\]\s*([A-Z]{2,3}\s*[\/\\]?)?\s*$/, '');
   if (/[a-z]/.test(s)) return s;
   return s.replace(/[A-Z]+/g, (w, at) => SMALL[w] && !(at === 0 && /^(and|of|for)$/.test(SMALL[w])) ? SMALL[w] : w.length < 4 ? w : w[0] + w.slice(1).toLowerCase());
 }
 const short = name => pretty(name).replace(/,?\s+(Inc|Incorporated|Corp|Corporation|Co|Ltd|Limited|plc|LLC|L\.?P)\.?$/i, '');
+const bareName = name => short(name).toLowerCase().replace(/[^a-z0-9]+/g, '');
 const after = n => n <= 0 ? 'same day' : n === 1 ? 'the next day' : `${n} days later`;
 
 /* ---------------- talking to the API ---------------- */
@@ -142,9 +143,21 @@ async function suggest() {
     catch (e) { return; }   // search still works without suggestions
   }
   if (my !== sRun || document.activeElement !== input) return;
-  sList = [...sCache.get(q).slice(0, 7), { find: input.value.trim() }];
-  sugg.innerHTML = sList.map((c, i) => c.find ? `<li id="s${i}" class="all" role="option" aria-selected="false" data-i="${i}"><span class="cn">Search every letter for “${esc(c.find)}”</span></li>` : `<li id="s${i}" role="option" aria-selected="false" data-i="${i}"><span class="mono">${esc(c.ticker)}</span><span class="cn">${esc(pretty(c.name))}</span></li>`).join('');
-  sugg.hidden = false; input.setAttribute('aria-expanded', 'true'); markSugg(-1);
+  drawSugg(q);
+  // Companies without a ticker take a trip to SEC, so they join the list a moment later.
+  if (q.length > 2 && !sOld.has(q)) {
+    await pause(300); if (my !== sRun) return;
+    try { sOld.set(q, (await api(`/api/sec/suggest?old=1&q=${encodeURIComponent(q)}`)).companies); } catch (e) { return; }
+    if (my === sRun && document.activeElement === input && sOld.get(q).length) drawSugg(q, sAt >= 0 ? sList[sAt] : null);
+  }
+}
+const sOld = new Map();
+function drawSugg(q, keep) {
+  const now = sCache.get(q), old = sOld.get(q) || [];
+  sList = [...now.slice(0, old.length ? 7 - Math.min(3, old.length) : 7), ...old.slice(0, 3), { find: input.value.trim() }];
+  sugg.innerHTML = sList.map((c, i) => c.find ? `<li id="s${i}" class="all" role="option" aria-selected="false" data-i="${i}"><span class="cn">Search every letter for “${esc(c.find)}”</span></li>` : `<li id="s${i}" role="option" aria-selected="false" data-i="${i}"><span class="mono${c.ticker ? '' : ' quiet'}">${esc(c.ticker || 'no ticker')}</span><span class="cn">${esc(pretty(c.name))}${c.now ? `<span class="quiet">, now ${esc(pretty(c.now))}</span>` : ''}</span></li>`).join('');
+  sugg.hidden = false; input.setAttribute('aria-expanded', 'true');
+  markSugg(keep ? sList.findIndex(x => keep.find ? x.find : x.cik === keep.cik) : -1);
 }
 input.addEventListener('input', () => { clearTimeout(sTimer); sTimer = setTimeout(suggest, 90); });
 input.addEventListener('focus', () => input.select());
@@ -157,7 +170,7 @@ input.addEventListener('keydown', e => {
 });
 sugg.addEventListener('pointerdown', e => e.preventDefault());   // keep focus in the box
 sugg.addEventListener('click', e => { const li = e.target.closest('li'); if (li) pickSugg(sList[li.dataset.i]); });
-function pickSugg(c) { hideSugg(); input.blur(); if (c.find) findPhrase(c.find); else lookup(c.ticker); }
+function pickSugg(c) { hideSugg(); input.blur(); if (c.find) findPhrase(c.find); else lookup(c.ticker || String(c.cik)); }
 form.addEventListener('submit', e => {
   e.preventDefault();
   if (!sugg.hidden && sAt >= 0) return pickSugg(sList[sAt]);
@@ -235,7 +248,7 @@ async function lookup(q, push = true) {
   } catch (e) {
     if (my !== run) return;
     setBusy(false);
-    if (e.kind === 'not_found') return showNote(`No company found for “${q}”`, 'Check the ticker, or try the company’s name. This covers companies that file with the SEC and have a current ticker or name on EDGAR.', null, q);
+    if (e.kind === 'not_found') return showNote(`No company found for “${q}”`, 'Check the ticker, or try the company’s name. This covers companies with letters on EDGAR, including ones that no longer trade. Those are found by name, not by their old ticker.', null, q);
     if (e.kind === 'sec_unavailable' || e.kind === 'network') return showNote('SEC isn’t answering right now', `${e.message} EDGAR is sometimes slow or down for maintenance. Try again in a minute.`, () => lookup(q, false));
     return showNote('Something went wrong', e.message, () => lookup(q, false));
   }
@@ -243,10 +256,14 @@ async function lookup(q, push = true) {
   if (data.choices) {
     setBusy(false); status.textContent = '';
     result.innerHTML = `<div class="note"><h2>A few companies match “${esc(q)}”</h2><p>Pick one.</p></div>
-      <div class="choices">${data.choices.map(c => `<button type="button" data-q="${esc(c.ticker || c.cik)}"><span class="cn">${esc(pretty(c.name))}</span><span class="mono quiet">${esc(c.ticker)}</span></button>`).join('')}</div>`;
+      <div class="choices">${data.choices.map(c => `<button type="button" data-q="${esc(c.ticker || c.cik)}"><span class="cn">${esc(pretty(c.name))}${c.now ? `, now ${esc(pretty(c.now))}` : ''}</span><span class="mono quiet">${esc(c.ticker || 'no ticker')}</span></button>`).join('')}</div>`;
     result.querySelectorAll('[data-q]').forEach(b => b.onclick = () => lookup(b.dataset.q));
     return;
   }
+  // A company that no longer trades goes by the name it had when its letters were written, not by what its shell is called now.
+  const last = data.letters[0], then = !data.tickers.length && last && (data.former || []).filter(f => f[1] >= last.date).sort((a, b) => a[1].localeCompare(b[1]))[0];
+  if (then && bareName(then[0]) !== bareName(data.name)) { data.now = data.name; data.name = then[0]; }
+  else { const was = (data.former || []).slice().sort((a, b) => b[1].localeCompare(a[1])).find(f => bareName(f[0]) !== bareName(data.name)); if (was) data.was = was[0]; }
   cur.data = data;
   document.title = `${pretty(data.name)} · SEC comment letters`;
   if (!input.value && data.tickers[0]) input.value = data.tickers[0];
@@ -423,7 +440,7 @@ const EARLIER = {
 };
 function companyHead(data) {
   const old = EARLIER[data.cik];
-  const facts = [data.tickers.join(', '), [...new Set(data.exchanges)].filter(Boolean).join(', '), `CIK ${data.cik}`].filter(Boolean);
+  const facts = [data.tickers.join(', '), [...new Set(data.exchanges)].filter(Boolean).join(', '), `CIK ${data.cik}`, data.now ? `now ${pretty(data.now)}` : data.was ? `formerly ${pretty(data.was)}` : ''].filter(Boolean);
   return `<section class="company"><h1>${esc(pretty(data.name))}</h1><div class="facts mono quiet">${facts.map(f => `<span>${esc(f)}</span>`).join('')}${old ? `<a class="link" href="?q=${old[0]}" data-company="${old[0]}">Older letters, under ${esc(old[1])}</a>` : ''}</div></section>`;
 }
 

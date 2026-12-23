@@ -35,7 +35,7 @@ function readRe(flat) {
   const m = /(?:^|[^A-Za-z])R[Ee]\s*:\s*/.exec(flat.slice(0, 4000));
   if (!m) return '';
   const rest = flat.slice(m.index + m[0].length);
-  const end = rest.search(/\b(Dear\s|Ladies and Gentlemen|Gentlemen:|To Whom It May Concern|On behalf of)/);
+  const end = rest.search(/\b(Dear\s|Ladies and Gentlemen|Gentlemen:|To Whom It May Concern|On behalf of|We have (completed|reviewed|limited|read)\b)/);
   return rest.slice(0, end > 0 ? Math.min(end, 700) : 360).trim();
 }
 
@@ -73,7 +73,7 @@ function signature(text) {
     .filter(l => l && !/^(\/s\/|_+)$/.test(l));
 }
 const NOT_NAME = /\b(Inc|LLP|LLC|Corp|Corporation|Company|Division|Office|Securities|Commission|Page|Bank|Capital|Partners|Officer|President|Chief|Director|Counsel|Secretary|Treasurer|Partner|Vice|Executive|Financial|General|Senior|Group|Holdings|Esq)\b/i;
-const looksLikeName = (s, company = '') => /^[A-Z][A-Za-z.'’-]*(\s+[A-Z][A-Za-z.'’-]*){1,4}$/.test(s) && s.length <= 40 && !NOT_NAME.test(s) && s !== s.toUpperCase()
+const looksLikeName = (s, company = '') => /^[A-Z][A-Za-z.'’-]*(\s+[A-Z][A-Za-z.'’-]*){1,4}$/.test(s) && s.length <= 40 && !NOT_NAME.test(s) && !/FirstName|LastName|Comapany/.test(s) && s !== s.toUpperCase()
   && !String(company).toLowerCase().includes(s.split(/\s+/)[0].toLowerCase());
 
 // "Dear Ms. A, Ms. B and Mr. C:" ends at the colon; only fall back to a comma when no colon follows closely.
@@ -162,6 +162,15 @@ const fixChars = s => String(s || '').replace(/[\u0080-\u009f]/g, c => WIN.decod
   .replace(/[\uf0b7\uf0a7\uf0d8\uf076]/g, '•').replace(/[\ue000-\uf8ff]/g, ' ')
   .replace(/&([a-z]{2,8});/gi, (all, n) => NAMED[n] ?? all);
 
+// Signature blocks often lose the end of an office's name ("Office of Trade &").
+const OFFICES = ['Crypto Assets', 'Electronics and Machinery', 'Energy & Transportation', 'Financial Services', 'Global Security Risk', 'Industrial Applications and Services', 'Information Technologies and Services',
+  'International Corporate Finance', 'Life Sciences', 'Mergers & Acquisitions', 'Natural Resources', 'Real Estate & Construction', 'Real Estate and Commodities', 'Structured Finance', 'Telecommunications', 'Trade & Services', 'Transportation and Leisure'];
+function wholeOffice(name) {
+  const bare = s => s.toLowerCase().replace(/^office of\s*/, '').replace(/&/g, 'and').replace(/[,\s]+(and)?\s*$/, '');
+  const at = bare(name), hits = at.length < 4 ? [] : OFFICES.filter(o => bare(o).startsWith(at));
+  return hits.length === 1 && /^Office of/i.test(name) ? `Office of ${hits[0]}` : name.replace(/\s*(&|,|\band)\s*$/, '');
+}
+
 function analyze(L, info, companyName) {
   info = {...info, head: fixChars(info.head), tail: fixChars(info.tail)};
   L.kind = info.kind;
@@ -173,7 +182,8 @@ function analyze(L, info, companyName) {
   const key = keyFromRe(L.re);
   L.forms = key.forms; L.dates = key.dates; L.fileNos = key.fileNos;
   const sal = salutation(flat);
-  let body = sal ? flat.slice(sal.index + sal[0].length) : (L.re ? flat.slice(flat.indexOf(L.re) + L.re.length) : flat);
+  const reAt = L.re ? flat.indexOf(L.re) : -1, opens = flat.search(/\b(We have (completed|reviewed|limited|read|no further|no additional)|We are writing|On behalf of|This letter|Pursuant to)\b/);
+  let body = sal ? flat.slice(sal.index + sal[0].length) : reAt >= 0 ? flat.slice(reAt + L.re.length) : flat.slice(Math.max(0, opens));
   body = body.replace(/^[\s:;,.-]+/, '');
   const pv = (commentPreview(head, sal, L.form, companyName) || body).replace(/^[\s:;,.-]+/, '');
   L.excerpt = pv.length > 420 ? pv.slice(0, 420).replace(/\s+\S*$/, '') + '…' : pv;
@@ -190,7 +200,7 @@ function analyze(L, info, companyName) {
     }
     if (!office) office = (/\b(Office of [A-Z][A-Za-z,& -]{3,60}?)(?=\s{2,}|\s+cc:|\s*$)/.exec((info.tail || head).replace(/\n/g, '  ')) || [])[1];
     const person = sig.find(s => looksLikeName(s));
-    L.who = 'SEC staff'; L.whoDetail = office ? office.trim() : (person || 'Division of Corporation Finance');
+    L.who = 'SEC staff'; L.whoDetail = office ? wholeOffice(office.trim()) : (person || 'Division of Corporation Finance');
   } else {
     const person = sig.find(s => looksLikeName(s, companyName));
     L.who = companyName; L.whoDetail = person || '';
@@ -322,8 +332,9 @@ function dropPageBits(lines) {
 // Letterheads and page footers that a page break left in the middle of the text: lines from the address block
 // that come back later, and address or law-firm lines that repeat.
 const FURNITURE = /\b\d{5}(-\d{4})?\b|\b(LLP|L\.L\.P|Street|Road|Avenue|Suite|FOIA|Confidential Treatment)\b|www\.|^[TFOP]:? ?[+(\d]/i;
+const GREETING = /^(Dear\s|Ladies and Gentlemen|Gentlemen:|To Whom)/i;
 function dropFurniture(lines) {
-  const greet = lines.findIndex(l => /^(Dear\s|Ladies and Gentlemen|Gentlemen:|To Whom)/i.test(l)); if (greet < 0) return lines;
+  const greet = lines.findIndex(l => GREETING.test(l)); if (greet < 0) return lines;
   const end = lines.findIndex((l, i) => i > greet && l.length < 60 && SIGNOFF_RE.test(l));
   const top = new Set(lines.slice(0, greet).filter(l => l.length > 3 && l.length < 90 && !/^(Re:|Form|Filed|File No)/i.test(l))), times = new Map();
   for (const l of lines) times.set(l, (times.get(l) || 0) + 1);
@@ -373,6 +384,8 @@ function layoutLetter(text, isCompany, asked) {
   const blocks = []; let cur = [];
   const flush = () => { if (cur.length) blocks.push(cur); cur = []; };
   let phase = 'top';   // top (address) -> body -> end (sign-off)
+  // Some letters have no "Dear": those start at the first line that reads like a sentence.
+  const greeted = lines.some(l => GREETING.test(l));
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     // A table the server kept whole.
@@ -389,7 +402,7 @@ function layoutLetter(text, isCompany, asked) {
     }
     if (/^United States securities and exchange commission logo$/i.test(l) || (phase === 'top' && /^\d{1,2}$/.test(l))) continue;
     if (!l) { flush(); continue; }
-    if (/^(Dear\s|Ladies and Gentlemen|Gentlemen:|To Whom)/i.test(l)) { flush(); phase = 'body'; }
+    if (GREETING.test(l) || (!greeted && phase === 'top' && (l.length > 110 || /^(We (have|are|hereby)|On behalf of|This letter|Set forth below|In response to|Reference is made|Pursuant to)\b/.test(l)))) { flush(); phase = 'body'; }
     else if (phase === 'body' && SIGNOFF_RE.test(l) && l.length < 60) { flush(); phase = 'end'; }
     else if (phase === 'body' && cur.length) {
       const prev = cur[cur.length - 1];
@@ -433,9 +446,16 @@ function layoutLetter(text, isCompany, asked) {
 // Returns [{at, L, blocks}]: the answer to show after blocks[at]. Only questions the company quoted back can be matched.
 function pairAnswers(blocks, replies) {
   const qs = [];
+  // "3. Revenue, page 81" is a section title, not a question. A block with a whole sentence in it is a question,
+  // even when the next section's title is stuck on its end.
+  const title = t => {
+    const rest = t.replace(/^\(?\d{1,3}[.)]\s*/, '');
+    if (/[a-z)][.?!][”"]?\s/.test(rest)) return false;
+    return (rest !== t && t.length < 110 && !/[.?!:;”"]$/.test(t)) || (t.length < 160 && /,? pages? [\dF-]+$/i.test(t));
+  };
   blocks.forEach((b, i) => {
-    if (b.kind === 'p' && /^\(?\d{1,3}[.)]\s/.test(b.text)) qs.push({at: i, text: b.text});
-    else if (qs.length && b.kind === 'p' && qs[qs.length - 1].at === i - 1 && !/^You may contact|^(Please )?(contact|direct)|^We (urge|remind)|^In (responding|closing)/i.test(b.text)) { qs[qs.length - 1].at = i; qs[qs.length - 1].text += ' ' + b.text; }
+    if (b.kind === 'p' && /^\(?\d{1,3}[.)]\s/.test(b.text) && !title(b.text)) qs.push({at: i, text: b.text});
+    else if (qs.length && b.kind === 'p' && qs[qs.length - 1].at === i - 1 && !title(b.text) && !/^You may contact|^(Please )?(contact|direct)|^We (urge|remind)|^In (responding|closing)/i.test(b.text)) { qs[qs.length - 1].at = i; qs[qs.length - 1].text += ' ' + b.text; }
   });
   if (!qs.length) return [];
   const bare = t => norm(t).replace(/^(comment(no)?)?\d{1,3}(?=[a-z])/, '');
@@ -451,7 +471,7 @@ function pairAnswers(blocks, replies) {
       if (b.kind === 'lines') { cur = null; continue; }
       if (b.kind === 'folio' || b.kind === 'label') continue;
       const n = b.text ? bare(b.text) : '';
-      if (b.kind === 'asked') { const q = qs.find(q => q.norm.includes(n.slice(0, 80)) || q.norm.includes(n.slice(-80))); if (q) cur = q; continue; }
+      if (b.kind === 'asked') { const q = qs.find(q => q.norm.includes(n.slice(0, 80)) || q.norm.includes(n.slice(-80))) || qs.find(q => q.norm.length > 30 && n.startsWith(q.norm.slice(0, 80))); if (q) cur = q; continue; }
       if ((b.kind === 'head' || (n.length > 8 && n.length < 90)) && letterNorm.includes(n)) { cur = null; continue; }   // the next section starts
       if (!cur) continue;
       const c = b.kind === 'p' ? {...b, text: b.text.replace(/^((The )?Company('|’)?s? )?(Response|Answer)( to Comment( No\.?)? ?\d+)?\s*[:.]\s*/i, '')} : b;
