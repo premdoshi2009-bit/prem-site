@@ -599,7 +599,15 @@ function commentPreview(head, sal, form, companyName) {
   return unnumbered ? '' : from(ci, off);
 }
 
+// Many company letters use old Windows codes for curly quotes, dashes and bullets, which browsers draw as
+// empty boxes. Swap them for the real characters; the few codes with no character are dropped.
+// Word's symbol fonts do the same to list bullets (U+F0B7 and friends); any other symbol-font mark is left out.
+const WIN = new TextDecoder('windows-1252');
+const fixChars = s => String(s || '').replace(/[\u0080-\u009f]/g, c => WIN.decode(Uint8Array.of(c.charCodeAt(0))).replace(/[\u0080-\u009f]/, ''))
+  .replace(/[\uf0b7\uf0a7\uf0d8\uf076]/g, '•').replace(/[\ue000-\uf8ff]/g, ' ');
+
 function analyze(L, info, companyName) {
+  info = {...info, head: fixChars(info.head), tail: fixChars(info.tail)};
   L.kind = info.kind;
   L.ref = info.ref || '';
   const head = info.head || '';
