@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SEC comment letters · Prem Doshi</title>
-<meta name="description" content="Look up any public company and read its SEC comment letters, grouped into one thread per review.">
+<meta name="description" content="Look up any public company and read what the SEC asked it, and what the company said back.">
 <link rel="canonical" href="https://premdoshi.com/sec/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://premdoshi.com/sec/">
 <meta property="og:title" content="SEC comment letters">
-<meta property="og:description" content="Look up any public company and read its SEC comment letters, grouped into one thread per review.">
+<meta property="og:description" content="Look up any public company and read what the SEC asked it, and what the company said back.">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -19,979 +19,344 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..700&family=DM+Mono:wght@400;500&display=swap">
 <style>
 [hidden]{display:none!important}
-/* Direction: a research desk in the site's binder style. Grey page, dark ink, one column you read down.
-   Each review is a thread: what was reviewed, then the letters in order, SEC on a filled mark, the company on an open one. */
+/* Direction: correspondence and the SEC's red pen. The page stays the site's quiet grey; letters are white paper.
+   Red always means the SEC, ink always means the company. Two bright moments: a real question and answer on paper,
+   and the chart of every letter by year. The one small detail that runs through it: how long each side took to write back. */
 :root{
   color-scheme:light;
-  --bg:#ECEDEF; --fg:#15171B;
-  --line:color-mix(in srgb,var(--fg) 16%,transparent);
+  --bg:#ECEDEF; --fg:#15171B; --sec:#A6342C; --paper:#FCFCFB;
+  --text2:color-mix(in srgb,var(--fg) 72%,var(--bg)); --text3:color-mix(in srgb,var(--fg) 66%,var(--bg));
+  --line:color-mix(in srgb,var(--fg) 12%,transparent);
   --line-strong:color-mix(in srgb,var(--fg) 24%,transparent);
+  --raise:color-mix(in srgb,var(--fg) 5%,transparent);
   --sans:"Bricolage Grotesque","Helvetica Neue",Arial,sans-serif;
   --mono:"DM Mono",ui-monospace,Menlo,monospace;
+  --letter:"Times New Roman",Tinos,"Liberation Serif",Times,serif;
   --ease:cubic-bezier(.22,1,.36,1);
 }
 *{box-sizing:border-box}
+html{scroll-padding-top:96px}
 html,body{min-height:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:17px;line-height:1.6;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   padding-top:max(24px,env(safe-area-inset-top,0px));padding-bottom:max(48px,env(safe-area-inset-bottom,0px))}
 a{color:inherit}
-button,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:2px}
-.shell{max-width:920px;margin:0 auto;display:flex;flex-direction:column;gap:clamp(32px,6vh,56px)}
+h1,h2,h3,p,ol,ul,figure{margin:0;padding:0}
+ol,ul{list-style:none}
+button,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
+.shell{max-width:1120px;margin:0 auto;display:flex;flex-direction:column}
 .mono{font-family:var(--mono);font-size:13px;line-height:20px;letter-spacing:.01em}
-.muted{opacity:.64}
+.quiet{color:var(--text3)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.link{text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px;transition:text-decoration-color .15s var(--ease)}
+.link:hover{text-decoration-color:currentColor}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:10px;font-weight:500;font-size:16px;text-decoration:none;white-space:nowrap;
+  background:var(--fg);color:var(--bg);transition:opacity .15s var(--ease),background-color .15s var(--ease),transform .15s var(--ease)}
+.btn:hover{opacity:.86}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.second{background:var(--raise);color:var(--fg)}
+.btn.second:hover{opacity:1;background:color-mix(in srgb,var(--fg) 10%,transparent)}
+.ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 
-.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:32px}
 .bar .name{font-weight:600;font-size:18px;text-decoration:none}
 
-.intro{display:flex;flex-direction:column;gap:16px;border-bottom:1px solid var(--line-strong);padding-bottom:28px}
-.intro h1{font-weight:400;font-size:clamp(36px,4.6vw,58px);line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}
-.lede{margin:0;font-size:19px;line-height:28px;opacity:.72;max-width:50ch;text-wrap:pretty}
+/* ---------- landing ---------- */
+.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:40px clamp(40px,6vw,80px);align-items:center;padding:clamp(40px,8vh,88px) 0 clamp(48px,9vh,96px)}
+.pitch{display:flex;flex-direction:column;gap:24px;min-width:0}
+.pitch h1{font-weight:400;font-size:clamp(38px,4.7vw,60px);line-height:1.05;letter-spacing:-.025em;text-wrap:balance}
+.pitch h1 em{font-style:normal;color:var(--sec)}
+.lede{font-size:19px;line-height:28px;color:var(--text2);max-width:44ch;text-wrap:pretty}
 
-.search{display:flex;gap:8px;margin-top:8px;max-width:560px}
-.search input{flex:1;min-width:0;height:52px;padding:0 16px;font-size:20px;background:color-mix(in srgb,var(--fg) 4%,transparent);
-  border:1px solid var(--line-strong);border-radius:10px;outline:none;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
-.search input::placeholder{color:currentColor;opacity:.4}
-.search input:focus{border-color:var(--fg);background:color-mix(in srgb,var(--fg) 2%,transparent)}
-.search button{height:52px;padding:0 24px;border:0;border-radius:10px;background:var(--fg);color:var(--bg);font-weight:500;cursor:pointer;transition:opacity .15s var(--ease)}
-.search button:hover{opacity:.86}
-.search button:disabled{opacity:.5;cursor:default}
-.tries{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
-.tries button{border:0;background:none;padding:2px 0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
-.tries button:hover{text-decoration-color:currentColor}
+.search{position:relative;display:flex;gap:8px;max-width:520px;width:100%}
+.field{position:relative;flex:1;min-width:0}
+.search input{width:100%;height:52px;padding:0 48px 0 16px;font-size:18px;background:var(--paper);border:1px solid var(--line-strong);border-radius:10px;outline:none;-webkit-appearance:none;appearance:none;transition:border-color .15s var(--ease)}
+.search input::-webkit-search-cancel-button{display:none}
+.search input::placeholder{color:var(--text3);opacity:1}
+.search input:focus{border-color:var(--fg)}
+.search .btn{height:52px}
+.key{position:absolute;right:14px;top:14px;width:24px;height:24px;display:grid;place-items:center;border:1px solid var(--line-strong);border-radius:5px;pointer-events:none;color:var(--text3)}
+.search input:focus ~ .key,.search input:not(:placeholder-shown) ~ .key{display:none}
+@media (hover:none){.key{display:none}}
+.sugg{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 8px);padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(21,23,27,.12);animation:rise .18s var(--ease)}
+.sugg li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:center;height:44px;padding:0 12px;border-radius:8px;cursor:pointer}
+.sugg li[aria-selected=true]{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+.sugg .cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tries{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;min-height:24px}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-/* messages for screen readers; the visible progress line sits under the company name */
-.status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* a real question and its answer, on paper */
+.exchange{display:flex;flex-direction:column;min-width:0}
+.sheet{background:var(--paper);border-radius:4px;box-shadow:0 0 0 1px rgba(21,23,27,.06),0 1px 2px rgba(21,23,27,.05),0 16px 40px rgba(21,23,27,.09)}
+.exchange .sheet{padding:28px 32px 32px;display:flex;flex-direction:column;gap:16px}
+.exchange .ask{margin-right:40px;min-height:236px}
+.exchange .answer{margin:-24px 0 0 40px;position:relative;min-height:196px}
+.from{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+.from b{font-weight:500}
+.ask .from b{color:var(--sec)}
+.quote{font-family:var(--letter);font-size:23px;line-height:32px;text-wrap:pretty}
+.answer .quote{font-size:20px;line-height:28px}
+.pen{text-decoration:underline;text-decoration-color:var(--sec);text-decoration-thickness:2px;text-underline-offset:5px;text-decoration-skip-ink:none}
+.exchange.swap .sheet > *{animation:rise .3s var(--ease)}
+.exchange-nav{display:flex;gap:8px;margin:24px 0 0 40px}
 
-/* Progress: what the page is doing, how far along it is, and a bar. When everything is in, the same line
-   holds the counts, so nothing below it moves. It stays in view while you scroll until loading ends. */
-.progress{position:relative;padding:8px 0 28px;font-variant-numeric:tabular-nums}
-.progress.on{position:sticky;top:0;z-index:2;background:var(--bg);box-shadow:-8px 0 0 var(--bg),8px 0 0 var(--bg)}
-.track{position:absolute;left:0;right:0;top:36px;height:3px;background:var(--line);border-radius:2px;overflow:hidden;max-width:560px}
-.fill{height:100%;width:0;background:var(--fg);transition:width .4s var(--ease)}
+.index{border-top:1px solid var(--line-strong);padding:24px 0 clamp(48px,8vh,80px);display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px 48px}
+.index h2{font-weight:500;font-size:20px;line-height:28px}
+.index ul{margin-top:-12px}
+.index li a{display:grid;grid-template-columns:128px minmax(0,1fr) 48px;gap:4px 16px;padding:12px;margin:0 -12px;width:calc(100% + 24px);border-radius:8px;text-decoration:none;align-items:baseline;transition:background-color .15s var(--ease)}
+.index li a:hover{background:var(--raise)}
+.index .co{font-weight:500}
+.index .hook{color:var(--text2)}
+.index .yr{text-align:right}
 
-/* Placeholders in the shape of the reviews that are still loading */
+/* ---------- a company ---------- */
+[data-view=company] .intro,[data-view=company] .index{display:none}
+.top{display:none}
+[data-view=company] .top{display:block;padding:24px 0 0}
+[data-view=company] main{padding-top:40px}
+.company{display:flex;flex-direction:column;gap:8px}
+.company h1{font-weight:400;font-size:clamp(34px,5.4vw,64px);line-height:1.04;letter-spacing:-.025em;text-wrap:balance}
+.facts{display:flex;flex-wrap:wrap;gap:4px 16px}
+
+/* Progress: what the page is doing, how far along it is, and a bar. When everything is in, the same space
+   holds the summary, so nothing below it moves. It stays in view while you scroll until loading ends. */
+.progress{padding:16px 0 12px;min-height:72px;font-variant-numeric:tabular-nums}
+.progress.on{position:sticky;top:0;z-index:5;background:var(--bg);box-shadow:-8px 0 0 var(--bg),8px 0 0 var(--bg)}
+.summary{font-size:19px;line-height:28px;color:var(--text2);text-wrap:pretty}
+.summary b{font-weight:500;color:var(--fg)}
+.track{margin-top:8px;height:3px;background:var(--line);border-radius:2px;overflow:hidden;max-width:560px}
+.fill{height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:var(--fg);transition:transform .4s var(--ease)}
+.warn{padding-bottom:16px;max-width:72ch}
+
+/* every letter, by year: SEC above the line, the company below it. Hollow until it has been read. */
+.chart{padding:16px 0 8px;border-top:1px solid var(--line-strong)}
+.chart figcaption{display:flex;justify-content:space-between;gap:16px;min-height:20px}
+.chart figcaption span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.keys{display:flex;gap:16px;flex:none}
+.keys span::before{content:"";display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:8px;background:currentColor}
+.keys .s::before{background:var(--sec)}
+.cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:12px;cursor:pointer}
+.cols.few{grid-auto-columns:minmax(0,88px)}
+.col{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--up) 24px var(--down);min-width:0;border-radius:6px;transition:background-color .15s var(--ease)}
+@media (hover:hover){.col:hover{background:var(--raise)}}
+.stack{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0}
+.stack.up{flex-direction:column-reverse}
+.mark{display:block;width:min(28px,calc(100% - 4px));height:var(--mark);flex:none;border-radius:2px;box-shadow:inset 0 0 0 1px var(--line-strong);transition:background-color .3s var(--ease),opacity .15s var(--ease),box-shadow .3s var(--ease)}
+.mark.in{background:var(--fg);box-shadow:none}
+.up .mark.in{background:var(--sec)}
+.cols.dim .mark:not(.lit){opacity:.18}
+.yr-l{display:grid;place-items:center;font-family:var(--mono);font-size:12px;line-height:16px;color:var(--text3);border-block:1px solid var(--line);white-space:nowrap;overflow:visible}
+
+.topics{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;height:52px;align-items:center;margin:0 -16px;padding:0 16px}
+.topics::-webkit-scrollbar{display:none}
+.topics button{flex:none;height:36px;padding:0 12px;border-radius:8px;font-size:15px;line-height:36px;color:var(--text2);transition:background-color .15s var(--ease),color .15s var(--ease)}
+.topics .lab{flex:none;margin-right:4px}
+.topics button:hover{background:var(--raise);color:var(--fg)}
+.topics button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.topics .n{font-family:var(--mono);font-size:12px;margin-left:4px;opacity:.72}
+
+/* reviews */
+.threads{border-top:1px solid var(--line-strong)}
+.thread{border-bottom:1px solid var(--line-strong)}
+.thread > summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) 28px;gap:4px 24px;padding:20px 0;align-items:start}
+.thread > summary::-webkit-details-marker{display:none}
+.ttl{font-weight:500;font-size:22px;line-height:28px;text-wrap:pretty}
+@media (hover:hover){.thread > summary:hover .ttl{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}}
+.tmeta{grid-column:1;display:flex;flex-wrap:wrap;gap:0 16px}
+.toggle{grid-row:1;grid-column:2;width:28px;height:28px;display:grid;place-items:center}
+.toggle .ico{width:20px;height:20px;transition:transform .2s var(--ease)}
+.thread[open] .toggle .ico{transform:rotate(180deg)}
+.letters{padding-bottom:16px}
+.letter{display:grid;grid-template-columns:136px minmax(0,1fr);gap:4px 24px}
+.when{padding-top:2px}
+.when .gap{display:block}
+.letter .body{position:relative;padding:0 0 32px 28px;border-left:1px solid var(--line-strong);display:flex;flex-direction:column;gap:8px}
+.letter:last-child .body{border-left-color:transparent;padding-bottom:16px}
+.letter .body::before{content:"";position:absolute;left:-6px;top:7px;width:11px;height:11px;border-radius:50%;background:var(--fg);box-shadow:0 0 0 4px var(--bg)}
+.letter.sec .body::before{background:var(--sec)}
+.who{font-weight:500;font-size:17px;line-height:24px}
+.who span{font-weight:400;color:var(--text3)}
+.sec .who b{color:var(--sec)}
+.who b{font-weight:500}
+.excerpt{font-size:17px;line-height:26px;max-width:68ch;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.excerpt.missing{color:var(--text3)}
+.acts{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline}
+.acts button{font-weight:500;font-size:16px;line-height:24px}
+
+.note{border-left:2px solid var(--fg);padding:4px 0 4px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:62ch}
+.note h2{font-size:22px;line-height:28px;font-weight:500}
+.choices{display:flex;flex-direction:column;border-top:1px solid var(--line);max-width:620px;margin-top:24px}
+.choices button{display:flex;justify-content:space-between;gap:16px;align-items:baseline;border-bottom:1px solid var(--line);padding:12px 0}
+.choices button:hover .cn{text-decoration:underline;text-underline-offset:4px}
+
+/* placeholders in the shape of what is still loading */
 .sk{display:block;border-radius:4px;background:color-mix(in srgb,var(--fg) 11%,transparent);animation:sk 1.6s ease-in-out infinite}
 @keyframes sk{50%{opacity:.45}}
-.company h2 .sk{display:inline-block;width:min(9em,80%);height:.8em}
-.company .facts .sk{width:220px;height:12px;margin:4px 0}
+.company h1 .sk{display:inline-block;width:min(9em,80%);height:.8em}
+.facts .sk{width:220px;height:12px;margin:4px 0}
+.sk-chart{height:176px;margin:20px 0 60px}
 .sk-thread{border-bottom:1px solid var(--line-strong);padding:20px 0}
-.sk-ttl{height:18px;margin:5px 0 6px;width:min(420px,72%)}
-.sk-meta{height:12px;margin:12px 0 4px;width:min(300px,58%)}
-.sk-letter{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 24px;padding-top:24px}
+.sk-ttl{height:16px;margin:6px 0;width:min(420px,72%)}
+.sk-meta{height:12px;margin:8px 0 4px;width:min(300px,58%)}
+.sk-letter{display:grid;grid-template-columns:136px minmax(0,1fr);gap:8px 24px;padding-top:24px}
 .sk-letter .sk{height:12px;margin:4px 0}
 .sk-letter > .sk{width:84px}
-.sk-letter div{padding-left:24px;border-left:1px solid var(--line-strong)}
+.sk-letter div{padding-left:28px;border-left:1px solid var(--line-strong)}
 .sk-letter div .sk + .sk{margin-top:12px}
-.note{border-left:2px solid var(--fg);padding:4px 0 4px 16px;display:flex;flex-direction:column;gap:8px;max-width:62ch}
-.note h2{margin:0;font-size:22px;line-height:1.25;font-weight:500}
-.note p{margin:0}
-.textbtn{align-self:flex-start;border:1px solid var(--line-strong);background:none;border-radius:10px;padding:8px 16px;cursor:pointer}
-.textbtn:hover{border-color:currentColor}
-.choices{display:flex;flex-direction:column;border-top:1px solid var(--line);max-width:620px}
-.choices button{display:flex;justify-content:space-between;gap:16px;align-items:baseline;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 0;cursor:pointer}
-.choices button:hover .cn{text-decoration:underline}
 
-/* company */
-.company{display:flex;flex-direction:column;gap:8px}
-.company h2{margin:0;font-weight:400;font-size:clamp(30px,4.6vw,44px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
-.facts{display:flex;flex-wrap:wrap;gap:4px 20px}
-.warn{margin:0;max-width:62ch}
+/* ---------- reading a letter ---------- */
+.reader{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:var(--bg);color:var(--fg);overflow:hidden}
+.reader[open]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.reader[open] .rscroll{animation:lift .3s var(--ease)}
+@keyframes lift{from{transform:translateY(12px)}to{transform:none}}
+.reader::backdrop{background:var(--bg)}
+.rbar{display:flex;align-items:center;gap:8px;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));padding-top:max(12px,env(safe-area-inset-top,0px));border-bottom:1px solid var(--line)}
+.rtitle{flex:1;min-width:0;display:flex;flex-direction:column}
+.rtitle b,.rtitle span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtitle b{font-weight:500;font-size:17px;line-height:24px}
+.icon{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;flex:none;transition:background-color .15s var(--ease)}
+.icon:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+.icon:disabled{opacity:.3;cursor:default;background:none}
+.icon .ico{width:20px;height:20px}
+.rscroll{overflow-y:auto;overscroll-behavior:contain;padding:32px 16px max(64px,env(safe-area-inset-bottom,0px));outline:none}
+.rscroll .sheet{max-width:760px;margin:0 auto;padding:clamp(28px,6vw,72px) clamp(20px,7vw,80px);font-family:var(--letter);font-size:19px;line-height:29px;min-height:60vh;overflow-wrap:anywhere}
+.sheet .p{margin-bottom:16px}
+.sheet .lines{margin-bottom:20px}
+.sheet .head{font-weight:700;margin:28px 0 12px;text-wrap:balance}
+.sheet .label{font-weight:700;margin-bottom:8px}
+.sheet .folio{font-family:var(--mono);font-size:12px;line-height:16px;color:#5d5f64;margin:24px 0}
+.sheet .asked{margin-bottom:12px;padding-left:16px;border-left:2px solid var(--sec);color:#4b4d52;font-size:17px;line-height:26px}
+.sheet .tbl{overflow-x:auto;margin:0 0 20px;overflow-wrap:normal}
+.sheet table{border-collapse:collapse;width:100%;font-size:16px;line-height:24px;font-variant-numeric:tabular-nums}
+.sheet td{padding:4px 0 4px 16px;text-align:right;white-space:nowrap;vertical-align:bottom;border-bottom:1px solid #15171b1f}
+.sheet td:first-child{text-align:left;white-space:normal;min-width:140px;padding-left:0}
+.sheet .grid td{padding:4px 2px}
+.sheet .grid td:empty{padding:0;min-width:4px}
+.sheet .grid td.wrap{white-space:normal;min-width:200px}
+.sheet .grid td:not(:first-child):not(:empty){padding-left:4px}
+.sheet .found{scroll-margin:120px}
+.rfoot{max-width:760px;margin:24px auto 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
+.legend{max-width:760px;margin:0 auto 16px;display:flex;gap:8px;align-items:center}
+.legend::before{content:"";width:2px;height:16px;background:var(--sec)}
 
-/* threads */
-.threads{display:flex;flex-direction:column;border-top:1px solid var(--line-strong)}
-.thread{border-bottom:1px solid var(--line-strong)}
-.thread > summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;padding:20px 0;align-items:start}
-.thread > summary::-webkit-details-marker{display:none}
-.thread > summary:hover .ttl{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
-.ttl{margin:0;font-weight:500;font-size:22px;line-height:1.3;text-wrap:pretty}
-.tmeta{grid-column:1;display:flex;flex-wrap:wrap;gap:2px 16px}
-.toggle{grid-row:1;grid-column:2;width:28px;height:28px;border:1px solid var(--line-strong);border-radius:50%;position:relative;margin-top:2px}
-.toggle::before,.toggle::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:1.5px;background:currentColor;transform:translate(-50%,-50%);transition:transform .2s var(--ease)}
-.toggle::after{transform:translate(-50%,-50%) rotate(90deg)}
-.thread[open] .toggle::after{transform:translate(-50%,-50%) rotate(0deg)}
-.state{display:inline-flex;align-items:center;gap:8px}
-.state i{width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor}
-.state.closed i{background:currentColor}
+footer{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line-strong);padding-top:16px}
+main + footer{margin-top:0}
+[data-view=company] footer{margin-top:56px}
+footer p{max-width:84ch}
 
-.letters{list-style:none;margin:0 0 24px;padding:0;display:flex;flex-direction:column}
-.letter{position:relative;display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 24px;padding:0 0 24px 0}
-.letter .when{padding-top:3px}
-.letter .body{position:relative;padding-left:24px;border-left:1px solid var(--line-strong);display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
-.letter:last-child .body{border-left-color:transparent}
-.letter .body::before{content:"";position:absolute;left:-5px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--bg);border:1.5px solid var(--fg)}
-.letter.sec .body::before{background:var(--fg)}
-.who{font-weight:500;font-size:17px;line-height:24px}
-.who span{font-weight:400;opacity:.64}
-.excerpt{margin:0;font-size:16px;line-height:24px;max-width:64ch;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.excerpt.missing{opacity:.64}
-.src{align-self:flex-start;text-decoration:none;border-bottom:1px solid var(--line-strong)}
-.src:hover{border-bottom-color:currentColor}
-.src-open{font-size:16px;line-height:24px;font-weight:500;border-bottom-color:currentColor}
-.closing-tag{display:inline-block;margin-left:8px}
-
-.others-h{margin:8px 0 0;font-weight:400}
-footer{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:16px;max-width:none}
-footer p{margin:0;max-width:72ch}
-
+@media (max-width:940px){
+  .intro{grid-template-columns:minmax(0,1fr);padding-top:32px;gap:48px}
+  .exchange{max-width:560px}
+  .index{grid-template-columns:minmax(0,1fr)}
+}
 @media (max-width:640px){
-  .search button{padding:0 16px}
-  .thread > summary,.sk-thread{padding:16px 0}
-  .sk-letter{grid-template-columns:minmax(0,1fr)}
-  .sk-letter > .sk{margin-left:24px}
-  .ttl{font-size:20px}
-  .letter{grid-template-columns:minmax(0,1fr);gap:2px}
-  .letter .when{padding:0 0 0 24px;border-left:1px solid var(--line-strong)}
-  .letter .body{padding-bottom:4px}
-  .letter .body::before{top:-17px}
-  .letter:last-child .body{border-left-color:transparent}
+  .pitch{gap:20px}
+  .lede{font-size:18px}
+  .search .btn{padding:0 16px}
+  .exchange .sheet{padding:20px 20px 24px}
+  .exchange .ask{margin-right:16px;min-height:0;padding-bottom:44px}
+  .exchange .answer{margin-left:16px;min-height:0}
+  .exchange-nav{margin-left:0}
+  .quote{font-size:21px;line-height:29px}
+  .answer .quote{font-size:19px;line-height:27px}
+  .index li a{grid-template-columns:minmax(0,1fr) auto}
+  .index .hook{grid-column:1/-1;grid-row:2}
+  [data-view=company] main{padding-top:32px}
+  .progress{min-height:100px}
+  .summary{font-size:17px;line-height:24px}
+  .tries{gap:0 16px}
+  .tries button{padding:8px 0}
+  .acts{gap:0 20px}
+  .acts button,.acts a{padding:8px 0}
+  .chart .keys{display:none}
+  .cols.many .col:not(:nth-child(3n+1)) .yr-l span{display:none}
+  .cols.some .col:nth-child(even) .yr-l span{display:none}
+  .thread > summary{padding:16px 0;column-gap:12px}
+  .ttl{font-size:20px;line-height:26px}
+  .letter,.sk-letter{grid-template-columns:minmax(0,1fr);gap:0}
+  .when{padding:0 0 4px 24px;border-left:1px solid var(--line-strong);display:flex;gap:12px}
+  .letter .body{padding-left:24px}
+  .letter .body::before{top:-19px}
+  .letter .when,.letter .body{margin-left:6px}
+  .sk-letter > .sk{margin-left:28px}
+  .rbar{gap:4px}
+  .rscroll{padding:12px 8px 48px}
+  .rscroll .sheet{font-size:18px;line-height:27px}
+  .rfoot,.legend{padding:0 8px}
+  .rtitle .wide{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
-<body>
+<body data-view="home">
+<svg hidden>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+</svg>
 <div class="shell">
   <header class="bar">
     <a href="/" class="name">Prem Doshi</a>
-    <span class="mono muted">SEC comment letters</span>
+    <a href="/sec/" id="home" class="mono quiet link">SEC comment letters</a>
   </header>
 
-  <section class="intro">
-    <h1>SEC comment letters</h1>
-    <p class="lede">When the SEC reviews a company's filing, its staff sends letters with questions and the company writes back. Look up a company to see its letters with the SEC, grouped by each filing the SEC reviewed.</p>
-    <form class="search" id="form" role="search">
-      <label for="q" class="mono" hidden>Ticker or company name</label>
-      <input id="q" name="q" type="search" placeholder="Ticker or company name" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" required maxlength="80" aria-label="Ticker or company name">
-      <button type="submit" id="go">Look up</button>
-    </form>
-    <div class="tries mono"><span class="muted">Try</span>
-      <button type="button" data-q="AAPL">AAPL</button>
-      <button type="button" data-q="TSLA">TSLA</button>
-      <button type="button" data-q="NFLX">NFLX</button>
-      <button type="button" data-q="Peloton">Peloton</button>
+  <div class="top" id="top"></div>
+
+  <section class="intro" id="intro">
+    <div class="pitch">
+      <h1>What <em>the SEC asked</em>, and what the company said back</h1>
+      <p class="lede">When the SEC reviews a company’s filings, its staff writes with questions and the company writes back. Look up a company to read the letters.</p>
+      <form class="search" id="form" role="search">
+        <div class="field">
+          <input id="q" name="q" type="search" placeholder="Ticker or company" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" required maxlength="80" aria-label="Ticker or company" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list">
+          <kbd class="key mono" aria-hidden="true">/</kbd>
+          <ul class="sugg" id="sugg" role="listbox" aria-label="Companies" hidden></ul>
+        </div>
+        <button class="btn" type="submit" id="go">Look up</button>
+      </form>
+      <div class="tries mono" id="tries"></div>
+    </div>
+    <div>
+      <div class="exchange" id="exchange" aria-live="polite"></div>
+      <div class="exchange-nav">
+        <a class="btn" id="open-ex" href="#">Read the letter</a>
+        <button class="btn second" type="button" id="next-ex">Another one</button>
+      </div>
     </div>
   </section>
 
-  <div class="status" id="status" aria-live="polite"></div>
+  <section class="index" id="index">
+    <h2>More worth reading</h2>
+    <ul id="picks"></ul>
+  </section>
+
+  <div class="sr" id="status" aria-live="polite"></div>
   <main id="result"></main>
 
-  <footer class="mono muted">
-    <p>Letters and dates come straight from SEC EDGAR, and the previews are the first lines of each letter's own text. SEC posts letters at least 20 business days after a review ends, so a review that is still going on won't show up here yet.</p>
-    <p><a href="/">premdoshi.com</a></p>
+  <footer class="mono quiet">
+    <p>Letters and dates come straight from SEC EDGAR. SEC posts letters at least 20 business days after a review ends, so a review that is still going on won’t show up here yet. Reviews are grouped by the filing the letters name, and topics by the words in them, so either can miss.</p>
+    <p><a href="/" class="link">premdoshi.com</a></p>
   </footer>
 </div>
 
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+<dialog class="reader" id="reader" aria-labelledby="r-title">
+  <div class="rbar">
+    <button class="icon" type="button" id="r-prev" aria-label="Previous letter in this review"><svg class="ico"><use href="#i-prev"/></svg></button>
+    <button class="icon" type="button" id="r-next" aria-label="Next letter in this review"><svg class="ico"><use href="#i-next"/></svg></button>
+    <div class="rtitle"><b id="r-title"></b><span class="mono quiet" id="r-sub"></span></div>
+    <button class="icon" type="button" id="r-copy" aria-label="Copy a link to this letter"><svg class="ico"><use href="#i-link"/></svg></button>
+    <button class="icon" type="button" id="r-close" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="rscroll" id="r-body" tabindex="-1"></div>
+</dialog>
 
-/* ---------------- dates ---------------- */
-const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const parts = iso => iso.split('-').map(Number);
-const fmtDate = iso => { if (!iso) return ''; const [y,m,d] = parts(iso); return `${MON[m-1]} ${d}, ${y}`; };
-const fmtRange = (a, b) => {
-  if (a === b) return fmtDate(a);
-  const [ya,ma,da] = parts(a), [yb] = parts(b);
-  return ya === yb ? `${MON[ma-1]} ${da} – ${fmtDate(b)}` : `${fmtDate(a)} – ${fmtDate(b)}`;
-};
-const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
-const MONTH_RE = /\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.?\s+(\d{1,2}),?\s+((?:19|20)\d{2})\b/gi;
-const monthIndex = m => 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m.slice(0,3).toLowerCase()) / 3;
-function isoDates(s) {
-  const out = new Set();
-  for (const m of s.matchAll(MONTH_RE)) out.add(`${m[3]}-${String(monthIndex(m[1]) + 1).padStart(2,'0')}-${m[2].padStart(2,'0')}`);
-  return out;
-}
-const shortMonths = s => s.replace(MONTH_RE, (all, mo, d, y) => `${MON[monthIndex(mo)]} ${d}, ${y}`);
-
-/* ---------------- reading PDFs (older SEC letters have no text version) ---------------- */
-const PDFText = (() => {
-  const latin = new TextDecoder('latin1');
-  const win = Array.from({length:256}, (_, b) => new TextDecoder('windows-1252').decode(Uint8Array.of(b)));
-  const GLYPH = {space:' ',exclam:'!',quotedbl:'"',numbersign:'#',dollar:'$',percent:'%',ampersand:'&',quotesingle:"'",quoteright:'’',quoteleft:'‘',
-    quotedblleft:'“',quotedblright:'”',parenleft:'(',parenright:')',asterisk:'*',plus:'+',comma:',',hyphen:'-',minus:'-',period:'.',slash:'/',
-    zero:'0',one:'1',two:'2',three:'3',four:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9',colon:':',semicolon:';',less:'<',equal:'=',
-    greater:'>',question:'?',at:'@',bracketleft:'[',backslash:'\\',bracketright:']',underscore:'_',braceleft:'{',bar:'|',braceright:'}',
-    endash:'–',emdash:'—',bullet:'•',section:'§',fi:'fi',fl:'fl',ff:'ff',ffi:'ffi',ffl:'ffl',ellipsis:'…',registered:'®',copyright:'©',
-    trademark:'™',degree:'°',nbspace:' ',dagger:'†',paragraph:'¶',quotesinglbase:'‚',quotedblbase:'„'};
-  const glyph = n => GLYPH[n] ?? (n.length === 1 ? n : (/^uni([0-9A-Fa-f]{4})$/.exec(n) ? String.fromCharCode(parseInt(n.slice(3), 16)) : ''));
-
-  async function inflate(bytes) {
-    const run = async fmt => {
-      const ds = new DecompressionStream(fmt);
-      const w = ds.writable.getWriter(); w.write(bytes).catch(() => {}); w.close().catch(() => {});
-      const r = ds.readable.getReader(); const out = []; let n = 0;
-      try { for (;;) { const {done, value} = await r.read(); if (done) break; out.push(value); n += value.length; } } catch (e) { /* keep what decoded */ }
-      const all = new Uint8Array(n); let o = 0; for (const p of out) { all.set(p, o); o += p.length; } return all;
-    };
-    try { return await run((bytes[0] & 0x0f) === 8 ? 'deflate' : 'deflate-raw'); } catch (e) { return new Uint8Array(0); }
-  }
-
-  // Raw value of /Key in a dictionary string: a nested dict, array, reference, name or number.
-  function val(dict, key) {
-    const m = new RegExp('/' + key + '(?![A-Za-z0-9])\\s*').exec(dict);
-    if (!m) return null;
-    const i = m.index + m[0].length;
-    if (dict.startsWith('<<', i)) {
-      let depth = 0, j = i;
-      while (j < dict.length) {
-        if (dict.startsWith('<<', j)) { depth++; j += 2; continue; }
-        if (dict.startsWith('>>', j)) { depth--; j += 2; if (!depth) break; continue; }
-        j++;
-      }
-      return dict.slice(i, j);
-    }
-    if (dict[i] === '[') { const j = dict.indexOf(']', i); return dict.slice(i, j < 0 ? dict.length : j + 1); }
-    const ref = /^(\d+)\s+(\d+)\s+R/.exec(dict.slice(i, i + 30));
-    if (ref) return ref[0];
-    const tok = /^(\/[^\s/<>[\]()]+|[^\s/<>[\]()]+)/.exec(dict.slice(i, i + 80));
-    return tok ? tok[0] : null;
-  }
-
-  function* tokens(c) {
-    const n = c.length; let i = 0;
-    const delim = ch => ' \n\r\t\f\0/[]()<>{}%'.includes(ch);
-    while (i < n) {
-      const ch = c[i];
-      if (ch === ' ' || ch === '\n' || ch === '\r' || ch === '\t' || ch === '\f' || ch === '\0') { i++; continue; }
-      if (ch === '%') { while (i < n && c[i] !== '\n' && c[i] !== '\r') i++; continue; }
-      if (ch === '(') {
-        let depth = 1, j = i + 1, out = '';
-        while (j < n && depth) {
-          const d = c[j];
-          if (d === '\\') {
-            const e = c[j + 1];
-            if (e >= '0' && e <= '7') { let k = j + 1, oct = ''; while (k < j + 4 && c[k] >= '0' && c[k] <= '7') oct += c[k++]; out += String.fromCharCode(parseInt(oct, 8) & 255); j = k; continue; }
-            if (e === '\r' || e === '\n') { j += 2; if (e === '\r' && c[j] === '\n') j++; continue; }
-            out += ({n:'\n', r:'\r', t:'\t', b:'\b', f:'\f'})[e] ?? e; j += 2; continue;
-          }
-          if (d === '(') depth++;
-          else if (d === ')' && !--depth) { j++; break; }
-          out += d; j++;
-        }
-        yield {t:'str', v:out}; i = j; continue;
-      }
-      if (ch === '<') {
-        if (c[i + 1] === '<') { yield {t:'op', v:'<<'}; i += 2; continue; }
-        const j = c.indexOf('>', i); let h = c.slice(i + 1, j < 0 ? n : j).replace(/\s+/g, ''); if (h.length % 2) h += '0';
-        let out = ''; for (let k = 0; k < h.length; k += 2) out += String.fromCharCode(parseInt(h.substr(k, 2), 16));
-        yield {t:'str', v:out}; i = j < 0 ? n : j + 1; continue;
-      }
-      if (ch === '>' && c[i + 1] === '>') { yield {t:'op', v:'>>'}; i += 2; continue; }
-      if (ch === '[' || ch === ']') { yield {t:ch}; i++; continue; }
-      if (ch === '/') { let j = i + 1; while (j < n && !delim(c[j])) j++; yield {t:'name', v:c.slice(i + 1, j)}; i = j; continue; }
-      if ((ch >= '0' && ch <= '9') || ch === '-' || ch === '+' || ch === '.') {
-        let j = i + 1; while (j < n && ((c[j] >= '0' && c[j] <= '9') || c[j] === '.')) j++;
-        yield {t:'num', v:parseFloat(c.slice(i, j)) || 0}; i = j; continue;
-      }
-      let j = i; while (j < n && !delim(c[j])) j++;
-      if (j === i) { i++; continue; }
-      const op = c.slice(i, j); i = j;
-      if (op === 'BI') { const e = c.indexOf('EI', i); i = e < 0 ? n : e + 2; continue; }
-      yield {t:'op', v:op};
-    }
-  }
-
-  const mul = (a, b) => [a[0]*b[0] + a[1]*b[2], a[0]*b[1] + a[1]*b[3], a[2]*b[0] + a[3]*b[2], a[2]*b[1] + a[3]*b[3],
-    a[4]*b[0] + a[5]*b[2] + b[4], a[4]*b[1] + a[5]*b[3] + b[5]];
-
-  async function extract(buf) {
-    const s = latin.decode(buf);
-    const objs = new Map();
-    const objRe = /(\d+)\s+(\d+)\s+obj\b/g;
-    let m;
-    while ((m = objRe.exec(s))) {
-      const start = m.index + m[0].length;
-      const end0 = s.indexOf('endobj', start);
-      const sm = /stream\r?\n/g; sm.lastIndex = start;
-      const st = sm.exec(s);
-      let next;
-      if (st && (end0 < 0 || st.index < end0)) {
-        const dict = s.slice(start, st.index), ds = st.index + st[0].length;
-        const len = /\/Length\s+(\d+)\b(?!\s+\d+\s+R)/.exec(dict);
-        let de = len ? ds + Number(len[1]) : -1;
-        if (de < 0 || !s.slice(de, de + 24).includes('endstream')) de = s.indexOf('endstream', ds);
-        if (de < 0) de = s.length;
-        objs.set(Number(m[1]), {dict, ds, de});
-        next = s.indexOf('endobj', de);
-      } else {
-        objs.set(Number(m[1]), {dict: s.slice(start, end0 < 0 ? s.length : end0)});
-        next = end0;
-      }
-      objRe.lastIndex = next < 0 ? s.length : next;
-    }
-    const data = async o => {
-      if (o.data) return o.data;
-      let b = buf.subarray(o.ds, o.de);
-      if (/\/FlateDecode/.test(o.dict)) b = await inflate(b);
-      else if (/\/Filter/.test(o.dict)) b = new Uint8Array(0);
-      return (o.data = b);
-    };
-    // Objects packed inside object streams
-    for (const o of [...objs.values()]) {
-      if (o.ds == null || !/\/Type\s*\/ObjStm/.test(o.dict)) continue;
-      const d = latin.decode(await data(o));
-      const N = Number((/\/N\s+(\d+)/.exec(o.dict) || [])[1] || 0), first = Number((/\/First\s+(\d+)/.exec(o.dict) || [])[1] || 0);
-      const nums = d.slice(0, first).trim().split(/\s+/).map(Number);
-      for (let i = 0; i < N; i++) {
-        const on = nums[2*i], off = nums[2*i + 1], nx = i + 1 < N ? nums[2*i + 3] : d.length - first;
-        if (!objs.has(on)) objs.set(on, {dict: d.slice(first + off, first + nx)});
-      }
-    }
-    const deref = v => { if (v == null) return null; const r = /^(\d+)\s+\d+\s+R/.exec(v); return r ? objs.get(Number(r[1])) || null : {dict: v}; };
-
-    // Pages in reading order
-    const pages = [];
-    const walk = (node, res, depth) => {
-      if (!node || depth > 24 || pages.length >= 12) return;
-      const r = val(node.dict, 'Resources') ?? res;
-      if (/\/Type\s*\/Pages\b/.test(node.dict)) {
-        for (const k of (val(node.dict, 'Kids') || '').matchAll(/(\d+)\s+\d+\s+R/g)) walk(objs.get(Number(k[1])), r, depth + 1);
-      } else pages.push({node, res: r});
-    };
-    const catalog = [...objs.values()].find(o => /\/Type\s*\/Catalog/.test(o.dict));
-    if (catalog) walk(deref(val(catalog.dict, 'Pages')), null, 0);
-    if (!pages.length) for (const o of objs.values()) if (/\/Type\s*\/Page(?![s\w])/.test(o.dict) && pages.length < 12) pages.push({node: o, res: val(o.dict, 'Resources')});
-
-    const fontCache = new Map();
-    const hexU = h => { if (h.length <= 2) return String.fromCharCode(parseInt(h || '0', 16)); let out = ''; for (let i = 0; i + 4 <= h.length; i += 4) out += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return out; };
-    async function fontInfo(num) {
-      if (fontCache.has(num)) return fontCache.get(num);
-      const f = {bytes: 1, map: null, enc: null, widths: null, first: 0};
-      fontCache.set(num, f);
-      const o = objs.get(num); if (!o) return f;
-      const d = o.dict;
-      if (/\/Subtype\s*\/Type0/.test(d)) f.bytes = 2;
-      const tu = deref(val(d, 'ToUnicode'));
-      if (tu && tu.ds != null) {
-        const cm = latin.decode(await data(tu)); const map = new Map();
-        const cs = /begincodespacerange\s*<([0-9a-fA-F]+)>/.exec(cm); if (cs) f.bytes = Math.max(1, cs[1].length / 2);
-        for (const b of cm.matchAll(/beginbfchar([\s\S]*?)endbfchar/g))
-          for (const x of b[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]*)>/g)) map.set(parseInt(x[1], 16), hexU(x[2]));
-        for (const b of cm.matchAll(/beginbfrange([\s\S]*?)endbfrange/g))
-          for (const x of b[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(<[0-9a-fA-F]*>|\[[^\]]*\])/g)) {
-            const lo = parseInt(x[1], 16), hi = parseInt(x[2], 16); if (hi - lo > 4096) continue;
-            if (x[3][0] === '[') { const arr = [...x[3].matchAll(/<([0-9a-fA-F]*)>/g)].map(y => hexU(y[1])); for (let c = lo; c <= hi && c - lo < arr.length; c++) map.set(c, arr[c - lo]); }
-            else { const base = x[3].slice(1, -1), head = base.slice(0, -4), last = parseInt(base.slice(-4) || '0', 16); for (let c = lo; c <= hi; c++) map.set(c, hexU(head + (last + c - lo).toString(16).padStart(4, '0'))); }
-          }
-        if (map.size) f.map = map;
-      }
-      if (!f.map) {
-        const enc = win.slice();
-        const eo = deref(val(d, 'Encoding'));
-        const diffs = eo && val(eo.dict, 'Differences');
-        if (diffs) { let code = 0; for (const t of diffs.matchAll(/(\d+)|\/([^\s/[\]]+)/g)) { if (t[1]) code = Number(t[1]); else enc[code++ & 255] = glyph(t[2]); } }
-        f.enc = enc;
-      }
-      const fc = val(d, 'FirstChar'), w = deref(val(d, 'Widths'));
-      if (fc && w) { f.first = Number(fc); f.widths = (w.dict.match(/-?[\d.]+/g) || []).map(Number); }
-      return f;
-    }
-    async function fontsFor(resVal) {
-      const res = deref(resVal); if (!res) return {};
-      const fd = deref(val(res.dict, 'Font')); if (!fd) return {};
-      const out = {};
-      for (const x of fd.dict.matchAll(/\/([^\s/<>[\]()]+)\s+(\d+)\s+\d+\s+R/g)) out[x[1]] = await fontInfo(Number(x[2]));
-      return out;
-    }
-
-    let text = '';
-    for (const page of pages) {
-      const fonts = await fontsFor(page.res);
-      let content = '';
-      for (const r of (val(page.node.dict, 'Contents') || '').matchAll(/(\d+)\s+\d+\s+R/g)) {
-        const o = objs.get(Number(r[1])); if (o && o.ds != null) content += latin.decode(await data(o)) + '\n';
-      }
-      const items = [];
-      let ctm = [1,0,0,1,0,0], stack = [], tm = [1,0,0,1,0,0], lm = tm, font = null, size = 10, lead = 0, tc = 0, tw = 0, th = 1;
-      let ops = [], arr = null;
-      const show = str => {
-        const f = font || {bytes: 1, enc: win};
-        let t = '', w = 0;
-        for (let i = 0; i < str.length; i += f.bytes) {
-          const code = f.bytes === 2 ? (str.charCodeAt(i) << 8) | (str.charCodeAt(i + 1) || 0) : str.charCodeAt(i);
-          const ch = f.map ? (f.map.get(code) ?? '') : (f.enc || win)[code & 255] || '';
-          t += ch;
-          const gw = f.widths && code >= f.first && f.widths[code - f.first] != null ? f.widths[code - f.first] / 1000 : 0.5;
-          w += (gw * size + tc + (ch === ' ' ? tw : 0)) * th;
-        }
-        const g = mul(tm, ctm);
-        const scale = Math.hypot(g[0], g[1]) || 1;
-        items.push({x: g[4], y: g[5], s: t, h: Math.abs(size * (Math.hypot(g[2], g[3]) || 1)) || 10, w: w * scale});
-        tm = mul([1,0,0,1,w,0], tm);
-      };
-      for (const tk of tokens(content)) {
-        if (tk.t === '[') { arr = []; continue; }
-        if (tk.t === ']') { ops.push(arr || []); arr = null; continue; }
-        if (tk.t !== 'op') { (arr || ops).push(tk.v); continue; }
-        const o = ops; ops = [];
-        switch (tk.v) {
-          case 'q': stack.push(ctm); break;
-          case 'Q': ctm = stack.pop() || ctm; break;
-          case 'cm': if (o.length >= 6) ctm = mul(o.slice(-6), ctm); break;
-          case 'BT': tm = lm = [1,0,0,1,0,0]; break;
-          case 'Tf': font = fonts[o[0]] || null; size = Number(o[1]) || size; break;
-          case 'TD': lead = -(o[1] || 0); // falls through
-          case 'Td': lm = mul([1,0,0,1,o[0] || 0,o[1] || 0], lm); tm = lm; break;
-          case 'Tm': if (o.length >= 6) tm = lm = o.slice(-6); break;
-          case 'T*': lm = mul([1,0,0,1,0,-lead], lm); tm = lm; break;
-          case 'TL': lead = o[0] || 0; break;
-          case 'Tc': tc = o[0] || 0; break;
-          case 'Tw': tw = o[0] || 0; break;
-          case 'Tz': th = (o[0] ?? 100) / 100; break;
-          case 'Tj': if (typeof o[0] === 'string') show(o[0]); break;
-          case "'": lm = mul([1,0,0,1,0,-lead], lm); tm = lm; if (typeof o[0] === 'string') show(o[0]); break;
-          case '"': tw = o[0] || 0; tc = o[1] || 0; lm = mul([1,0,0,1,0,-lead], lm); tm = lm; if (typeof o[2] === 'string') show(o[2]); break;
-          case 'TJ':
-            for (const e of (Array.isArray(o[0]) ? o[0] : [])) {
-              if (typeof e === 'string') show(e);
-              else tm = mul([1,0,0,1,-e / 1000 * size * th,0], tm);
-            }
-            break;
-        }
-      }
-      let out = '', last = null;
-      for (const it of items) {
-        if (!it.s) continue;
-        if (last && Math.abs(it.y - last.y) > Math.max(2, last.h * 0.5)) out += (last.y - it.y > last.h * 1.9 ? '\n\n' : '\n');
-        else if (last) { const gap = it.x - (last.x + last.w); if (gap > last.h * 0.15 && !/\s$/.test(out) && !/^\s/.test(it.s)) out += ' '; }
-        out += it.s; last = it;
-      }
-      text += out + '\n\n';
-    }
-    return text.replace(/[\u0000-\u0008\u000b\u000e-\u001f]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-  }
-  return { extract: async buf => { try { return await extract(buf); } catch (e) { return ''; } } };
-})();
-
-/* ---------------- reading a letter ---------------- */
-const CLOSE_RE = /\b(completed|concluded) (its|our|the) review\b|\bno further comments\b|\bdo(es)? not have any (further|additional) comments\b|\bhave no (further|additional) comments\b|\bhave not reviewed and will not review\b/i;
-const SALUTE_RE = /\b(Dear\s[^:;,]{2,90}[:;,]|Ladies and Gentlemen\s*[:,;]|Gentlemen\s*:|To Whom It May Concern\s*:)\s*/i;
-const SIGNOFF_RE = /^(Sincerely|Very truly yours|Respectfully( submitted)?|Best regards|Kind regards|Regards|Yours truly|Truly yours|Yours sincerely|Cordially)\b/i;
-
-function normForm(f) {
-  f = f.toUpperCase().replace(/\/A$/, '').replace(/\s+/g, '');
-  if (/14A$/.test(f)) return '14A';
-  if (/^10-?K/.test(f)) return '10-K';
-  if (/^10-?Q/.test(f)) return '10-Q';
-  return f;
-}
-
-function readRe(flat) {
-  const m = /(?:^|[^A-Za-z])R[Ee]\s*:\s*/.exec(flat.slice(0, 4000));
-  if (!m) return '';
-  const rest = flat.slice(m.index + m[0].length);
-  const end = rest.search(/\b(Dear\s|Ladies and Gentlemen|Gentlemen:|To Whom It May Concern|On behalf of)/);
-  return rest.slice(0, end > 0 ? Math.min(end, 700) : 360).trim();
-}
-
-function keyFromRe(re) {
-  const forms = new Set(), fileNos = new Set();
-  for (const m of re.matchAll(/\bForms?\s+([0-9]{1,2}-[A-Z]{1,3}|[A-Z]{1,2}-[0-9]{1,2}|20-F|40-F|DEF ?14A|PRE ?14A|DEFM ?14A|PREM ?14A|1-A|N-[0-9A-Z]+)(\/A)?\b/gi)) forms.add(normForm(m[1]));
-  if (/\bSchedule 14A\b|\bproxy statement\b/i.test(re)) forms.add('14A');
-  for (const m of re.matchAll(/\bSchedule\s+(TO|13E-3|14D-9|14C)\b/gi)) forms.add('SC ' + m[1].toUpperCase());
-  for (const m of re.matchAll(/\b(\d{3}-\d{5,6}(?:-\d{2})?)\b/g)) fileNos.add(m[1]);
-  return { forms, dates: isoDates(re), fileNos };
-}
-
-const LOWER = new Set(['for','the','fiscal','year','years','ended','ending','quarter','quarterly','period','periods','filed','furnished','submitted','on','and','to','of','dated','registration','statement','statements','preliminary','definitive','proxy','annual','report','current','amended','amendment','response','information','no.']);
-function reLabel(re) {
-  let s = re;
-  const i = s.search(/\b(Amendment|Amended|Forms?\b|Registration|Schedule|Preliminary|Definitive|Annual Report|Quarterly Report|Current Report|Proxy|Offering|Post-Effective|Draft|Information Statement|Tender)/i);
-  if (i > 0) s = s.slice(i);
-  s = s.replace(/\bFile\s+Nos?\b.*$/i, '').replace(/\b(Responses?|Letters?|Correspondence|Supplemental responses?)\s+(dated|submitted)\b.*$/i, '')
-       .replace(/\bCIK\b.*$/i, '')
-       .replace(/(?<!\b(?:to|on|of|and|in|under|or|with))\s+(?=Forms?\s+(?:[0-9]{1,2}-[A-Z]{1,3}|[A-Z]{1,2}-[0-9]{1,2}|20-F|40-F)\b)/gi, ' · ')
-       .replace(/\s+/g, ' ').replace(/[\s,;:.–-]+$/, '').trim();
-  if (!s || s.length < 6) return '';
-  if (s.length > 170) s = s.slice(0, 170).replace(/\s+\S*$/, '') + '…';
-  s = shortMonths(s).split(' ').map((w, k) => (k > 0 && LOWER.has(w.toLowerCase())) ? w.toLowerCase() : w).join(' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-function signature(text) {
-  const lines = text.split('\n').map(l => l.trim());
-  let at = -1;
-  for (let i = lines.length - 1; i >= 0; i--) if (SIGNOFF_RE.test(lines[i])) { at = i; break; }
-  if (at < 0) return [];
-  const rest = lines[at].replace(SIGNOFF_RE, '').replace(/^[,.\s]+/, '');
-  return [rest, ...lines.slice(at + 1, at + 14)].map(l => l.replace(/^\/s\/\s*/i, '').replace(/^By:\s*/i, '').trim())
-    .filter(l => l && !/^(\/s\/|_+)$/.test(l));
-}
-const NOT_NAME = /\b(Inc|LLP|LLC|Corp|Corporation|Company|Division|Office|Securities|Commission|Page|Bank|Capital|Partners|Officer|President|Chief|Director|Counsel|Secretary|Treasurer|Partner|Vice|Executive|Financial|General|Senior|Group|Holdings|Esq)\b/i;
-const looksLikeName = (s, company = '') => /^[A-Z][A-Za-z.'’-]*(\s+[A-Z][A-Za-z.'’-]*){1,4}$/.test(s) && s.length <= 40 && !NOT_NAME.test(s) && s !== s.toUpperCase()
-  && !String(company).toLowerCase().includes(s.split(/\s+/)[0].toLowerCase());
-
-// "Dear Ms. A, Ms. B and Mr. C:" ends at the colon; only fall back to a comma when no colon follows closely.
-function salutation(text) {
-  let sal = SALUTE_RE.exec(text);
-  if (sal && /^Dear/i.test(sal[0]) && sal[0].trim().endsWith(',')) {
-    const colon = /^Dear\s[^:;]{2,110}[:;]\s*/i.exec(text.slice(sal.index));
-    if (colon) sal = { index: sal.index, 0: colon[0] };
-  }
-  return sal;
-}
-
-/* Letter previews skip the standard opening. An SEC letter starts at its first numbered comment;
-   a company reply, which usually repeats each comment, starts at its first answer.
-   Returns '' when the letter has no numbered comments, so the preview stays as it was. */
-const PARA = '\u2029';
-const NUM1 = /^(?:Comment\s+(?:No\.?\s*)?)?1\s*[.):](?!\d)\s*(?=\S)/i;
-const NUM1_ALONE = /^(?:(?:Comment\s+(?:No\.?\s*)?)?1\s*[.):]|Comment\s+(?:No\.?\s*)?1)$/i;
-const NUM2 = /^(?:(?:Comment\s+(?:No\.?\s*)?)?2\s*[.):](?!\d)(\s*\S|$)|Comment\s+(?:No\.?\s*)?2$)/i;
-const NUM1_INLINE = /(?:^|[\s:;])1\.\s*(?=[A-Z“"])/g;
-const LEADIN = /\b(item|items|note|notes|section|part|rule|no|nos|page|pages|exhibit|schedule|article|step|amendment|annex|appendix|chapter|level|tier|phase)\.?\s*$/i;
-const RESP_LABEL = /^(?:[A-Z][\w.&’'-]*\s+)?(?:Company\s+)?Response(?:\s+to\s+(?:the\s+)?(?:Staff[’']?s?\s+)?Comment(?:\s+No\.?)?\s*1)?\s*(?:[:.–—-]\s*|$)/i;
-// How SEC staff comments open, for spotting a comment a reply quotes without a number.
-const QUOTED_COMMENT = /^(We (also |further )?(note|refer)\b|Please (?!note\b|do not\b|don’t\b|feel\b|contact\b|call\b|direct\b|let\b|advise the undersigned\b)|Tell us\b|Refer to\b|You (disclose|state|indicate|present|recognize|recorded|report)\b|It (appears|is unclear|remains unclear|continues to be unclear)\b|Provide\b|Explain\b|Revise\b|In future filings\b|Describe\b|Clarify\b|Quantify\b)/i;
-function commentStart(paras) {
-  for (let i = 0; i < paras.length; i++) {
-    // The number can sit on its own line ("1." then the comment as the next paragraph).
-    if (NUM1_ALONE.test(paras[i]) && i + 1 < paras.length) return [i + 1, 0];
-    const m = NUM1.exec(paras[i]); if (m) return [i, m[0].length];
-  }
-  // Comments numbered inside a paragraph ("Results of Operations, page 41 1. Where you…"), common in older and PDF letters.
-  for (let i = 0; i < paras.length; i++) {
-    NUM1_INLINE.lastIndex = 0;
-    for (let m; (m = NUM1_INLINE.exec(paras[i]));) {
-      if (!LEADIN.test(paras[i].slice(0, m.index + 1))) return [i, m.index + m[0].length];
-    }
-  }
-  return null;
-}
-function commentPreview(head, sal, form, companyName) {
-  const ptext = head.replace(/\r/g, '').replace(/\n[ \t]*\n\s*/g, PARA).replace(/[^\S\u2029]+/g, ' ');
-  const s = salutation(ptext);
-  const paras = (s ? ptext.slice(s.index + s[0].length) : ptext).split(PARA).map(p => p.trim()).filter(Boolean);
-  let at = commentStart(paras), stop;
-  const unnumbered = !at;
-  if (!at) {
-    // A reply to a single unnumbered comment still quotes it ("We note…", "Please tell us…") before answering.
-    // Acceleration and similar requests can say "Please provide…" without quoting a comment.
-    if (form === 'UPLOAD' || /Rule 461|accelerat/i.test(paras.slice(0, 3).join(' '))) return '';
-    const q = paras.findIndex(p => QUOTED_COMMENT.test(p));
-    if (q < 0) return '';
-    at = [q, 0]; stop = paras.length;
-  }
-  const [ci, off] = at;
-  const from = (i, o = 0) => {
-    // An answer can open with a request for confidential treatment; start after it.
-    if (!o && i + 1 < paras.length && /^Pursuant to (?:17 C\.?F\.?R\.?|Rule 83)\b/i.test(paras[i])) i++;
-    return [paras[i].slice(o), ...paras.slice(i + 1)].join(' ');
-  };
-  if (form === 'UPLOAD') return from(ci, off);
-  // Company reply: find where it stops quoting comment 1 and starts answering.
-  if (stop === undefined) stop = paras.findIndex((p, k) => k > ci && NUM2.test(p));
-  if (stop < 0) stop = paras.length;
-  const inline = /\b(?:Company\s+)?Response\s*:\s*/i.exec(paras[ci].slice(off));
-  if (inline) return from(ci, off + inline.index + inline[0].length);
-  for (let k = ci + 1; k < stop; k++) {
-    const m = RESP_LABEL.exec(paras[k]);
-    if (m && (m[0].length === paras[k].length || /[:.–—-]\s*$/.test(m[0]))) return m[0].length === paras[k].length ? from(k + 1) : from(k, m[0].length);
-  }
-  const name = (String(companyName).match(/^[A-Za-z][A-Za-z&.-]{2,}/) || [''])[0].replace(/\.$/, '');
-  const nameAlt = name && name.toLowerCase() !== 'the' ? '|' + name.replace(/[.*+?^$|()[\]\\{}]/g, m => '\\' + m) + '\\b(?!\\s*[-‐–]\\s*\\d)' : '';
-  // An answer can open with a short heading of its own ("Overview. As noted in our letter…").
-  const opener = new RegExp('^(?:[A-Z][a-z]+(?: [a-z]+){0,2}\\.\\s+)?(The (Company|Registrant|Partnership|Bank|Trust|Fund|Issuer|Firm|Corporation)\\b|We (?!(also |further |again )?note\\b)(?!may\\b)|Our\\b|In response\\b|As (requested|discussed|noted|previously|indicated|described)\\b|In accordance\\b|Management\\b' + nameAlt + ')', 'i');
-  for (let k = ci + 1; k < stop; k++) if (paras[k].length >= 20 && opener.test(paras[k])) return from(k);
-  return unnumbered ? '' : from(ci, off);
-}
-
-// Many company letters use old Windows codes for curly quotes, dashes and bullets, which browsers draw as
-// empty boxes. Swap them for the real characters; the few codes with no character are dropped.
-// Word's symbol fonts do the same to list bullets (U+F0B7 and friends); any other symbol-font mark is left out.
-const WIN = new TextDecoder('windows-1252');
-const fixChars = s => String(s || '').replace(/[\u0080-\u009f]/g, c => WIN.decode(Uint8Array.of(c.charCodeAt(0))).replace(/[\u0080-\u009f]/, ''))
-  .replace(/[\uf0b7\uf0a7\uf0d8\uf076]/g, '•').replace(/[\ue000-\uf8ff]/g, ' ');
-
-function analyze(L, info, companyName) {
-  info = {...info, head: fixChars(info.head), tail: fixChars(info.tail)};
-  L.kind = info.kind;
-  L.ref = info.ref || '';
-  const head = info.head || '';
-  const flat = head.replace(/\s+/g, ' ').trim();
-  L.re = readRe(flat);
-  const key = keyFromRe(L.re);
-  L.forms = key.forms; L.dates = key.dates; L.fileNos = key.fileNos;
-  const sal = salutation(flat);
-  let body = sal ? flat.slice(sal.index + sal[0].length) : (L.re ? flat.slice(flat.indexOf(L.re) + L.re.length) : flat);
-  body = body.replace(/^[\s:;,.-]+/, '');
-  const pv = (commentPreview(head, sal, L.form, companyName) || body).replace(/^[\s:;,.-]+/, '');
-  L.excerpt = pv.length > 420 ? pv.slice(0, 420).replace(/\s+\S*$/, '') + '…' : pv;
-  if (!/[A-Za-z]{3}/.test(L.excerpt)) L.excerpt = '';
-  L.closing = L.form === 'UPLOAD' && CLOSE_RE.test(body.slice(0, 900));
-  const sig = signature(info.tail || head);
-  if (L.form === 'UPLOAD') {
-    const oi = sig.findIndex(l => /^(Office of|AD Office)\b/i.test(l));
-    let office = oi < 0 ? '' : sig[oi];
-    // Office names can wrap onto the next lines; skip page headers ("March 1, 2019 Page 2") in between.
-    for (let k = oi + 1; office && k < oi + 6 && /(\b(of|and)|&|,)$/i.test(office) && sig[k]; k++) {
-      if (/\bPage \d+\b|FirstName|LastName/i.test(sig[k]) || isoDates(sig[k]).size || sig[k].toLowerCase() === String(companyName).toLowerCase()) continue;
-      office += ' ' + sig[k];
-    }
-    if (!office) office = (/\b(Office of [A-Z][A-Za-z,& -]{3,60}?)(?=\s{2,}|\s+cc:|\s*$)/.exec((info.tail || head).replace(/\n/g, '  ')) || [])[1];
-    const person = sig.find(s => looksLikeName(s));
-    L.who = 'SEC staff'; L.whoDetail = office ? office.trim() : (person || 'Division of Corporation Finance');
-  } else {
-    const person = sig.find(s => looksLikeName(s, companyName));
-    L.who = companyName; L.whoDetail = person || '';
-  }
-}
-
-/* ---------------- grouping letters into reviews ---------------- */
-function indexLabel(acc, index) {
-  const e = index[acc]; if (!e) return '';
-  const [form, filed, period] = e;
-  if (/^(10-K|10-KT|10-K405|20-F|40-F|11-K|N-CSR)(\/A)?$/.test(form) && period) return `Form ${form} for fiscal year ended ${fmtDate(period)}`;
-  if (/^10-Q(\/A)?$/.test(form) && period) return `Form ${form} for quarter ended ${fmtDate(period)}`;
-  return `Form ${form} filed ${fmtDate(filed)}`;
-}
-
-function buildThreads(letters, index) {
-  for (const L of letters) {
-    // The SEC header names the filing under review; fold its form and dates into the letter's key.
-    const e = L.ref && index[L.ref];
-    if (e) { L.forms.add(normForm(e[0])); if (e[1]) L.dates.add(e[1]); if (e[2]) L.dates.add(e[2]); }
-    L.hasKey = !!(L.ref || L.forms.size);
-  }
-  const asc = letters.slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const threads = [], others = [];
-  const add = (t, L) => {
-    t.letters.push(L); t.last = L.date;
-    if (L.ref) t.refs.add(L.ref);
-    L.forms.forEach(x => t.forms.add(x)); L.dates.forEach(x => t.dates.add(x)); L.fileNos.forEach(x => t.fileNos.add(x));
-    if (L.closing) t.closed = true;
-  };
-  const start = L => { const t = {letters: [], refs: new Set(), forms: new Set(), dates: new Set(), fileNos: new Set(), closed: false, first: L.date, last: L.date}; threads.push(t); add(t, L); };
-  const overlap = (a, b) => { for (const x of a) if (b.has(x)) return true; return false; };
-  const score = (t, L) => {
-    if (L.ref && t.refs.has(L.ref)) return 100;
-    // A 333- number identifies one registration statement: different numbers mean different reviews.
-    const lReg = [...L.fileNos].filter(f => f.startsWith('333-')), tReg = [...t.fileNos].filter(f => f.startsWith('333-'));
-    if (lReg.length && tReg.length && !lReg.some(f => t.fileNos.has(f))) return 0;
-    let s = 0;
-    const formsMatch = overlap(L.forms, t.forms), datesMatch = overlap(L.dates, t.dates);
-    if (formsMatch && datesMatch) s += 50;
-    else if (formsMatch && (!L.dates.size || !t.dates.size)) s += 20;
-    else if (datesMatch) s += 15;
-    for (const f of L.fileNos) if (t.fileNos.has(f)) s += f.startsWith('333-') ? 40 : 5;
-    return s;
-  };
-  const compatible = (t, L) => {
-    if (L.forms.size && t.forms.size && !overlap(L.forms, t.forms)) return false;
-    const reg = [...L.fileNos].filter(f => f.startsWith('333-'));
-    if (reg.length && t.fileNos.size && !reg.some(f => t.fileNos.has(f))) return false;
-    return true;
-  };
-  for (const L of asc) {
-    const open = threads.filter(t => !t.closed && days(t.last, L.date) <= 400);
-    let best = null, bestScore = 0;
-    for (const t of open) { const s = score(t, L); if (s > bestScore || (s === bestScore && s > 0 && t.last > best.last)) { best = t; bestScore = s; } }
-    const recent = open.filter(t => compatible(t, L)).sort((a, b) => b.last.localeCompare(a.last))[0];
-    if (best && bestScore >= 20) add(best, L);
-    else if (L.form === 'UPLOAD') {
-      if (!L.hasKey && recent && days(recent.last, L.date) <= 150) add(recent, L);
-      else start(L);
-    } else if (recent && days(recent.last, L.date) <= 120) add(recent, L);
-    else {
-      // e.g. a request to speed up a registration statement the SEC has just cleared
-      const reg = [...L.fileNos].filter(f => f.startsWith('333-'));
-      const done = threads.filter(t => t.closed && days(t.last, L.date) <= 90 && reg.some(f => t.fileNos.has(f)))
-        .sort((a, b) => b.last.localeCompare(a.last))[0];
-      if (done) add(done, L); else others.push(L);
-    }
-  }
-  for (const t of threads) {
-    const firstSec = t.letters.find(L => L.form === 'UPLOAD');
-    let label = '';
-    for (const L of [firstSec, ...t.letters]) { if (L && L.ref && (label = indexLabel(L.ref, index))) break; }
-    if (!label) for (const L of [firstSec, ...t.letters]) { if (L && L.re && (label = reLabel(L.re))) break; }
-    t.label = label;
-  }
-  threads.sort((a, b) => b.first.localeCompare(a.first) || b.last.localeCompare(a.last));
-  others.sort((a, b) => b.date.localeCompare(a.date));
-  return { threads, others };
-}
-
-/* ---------------- talking to the API ---------------- */
-class ApiError extends Error { constructor(msg, kind, status) { super(msg); this.kind = kind; this.status = status; } }
-async function api(path, as = 'json') {
-  let r;
-  try { r = await fetch(path, { signal: AbortSignal.timeout(45000) }); }
-  catch (e) { throw new ApiError('The request timed out or the connection dropped.', 'network'); }
-  if (as === 'buf' && r.ok) return new Uint8Array(await r.arrayBuffer());
-  let body = null; try { body = await r.json(); } catch (e) {}
-  if (!r.ok) throw new ApiError(body && body.message || `Request failed (${r.status}).`, body && body.error || 'server', r.status);
-  return body;
-}
-
-/* ---------------- page state and rendering ---------------- */
-let run = 0;
-const status = $('status'), result = $('result'), input = $('q'), go = $('go');
-
-function setBusy(b) { go.disabled = b; input.setAttribute('aria-busy', b ? 'true' : 'false'); }
-// What the page is doing now, and how much is done (0 to 1).
-function showProgress(text, frac) {
-  const p = $('progress'); if (!p) return;
-  p.querySelector('.ptext').textContent = text;
-  p.querySelector('.fill').style.width = `${Math.round((frac || 0) * 100)}%`;
-  p.querySelector('.track').setAttribute('aria-valuenow', Math.round((frac || 0) * 100));
-}
-const progressHtml = () => `<div class="progress mono on" id="progress"><div class="ptext"></div><div class="track" role="progressbar" aria-label="Loading letters" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div></div>`;
-const skLetter = w => `<div class="sk-letter"><span class="sk"></span><div><span class="sk" style="width:38%"></span><span class="sk" style="width:${w}%"></span><span class="sk" style="width:${w - 14}%"></span></div></div>`;
-const skThread = open => `<div class="sk-thread" aria-hidden="true"><span class="sk sk-ttl"></span><span class="sk sk-meta"></span>${open ? skLetter(94) + skLetter(86) : ''}</div>`;
-function showSkeleton() {
-  result.innerHTML = `<section class="company" aria-hidden="true"><h2><span class="sk"></span></h2><div class="facts"><span class="sk"></span></div></section>${progressHtml()}<div class="threads">${skThread(true).repeat(3)}</div>`;
-}
-function showNote(title, text, retry) {
-  status.textContent = '';
-  result.innerHTML = `<div class="note" role="alert"><h2>${esc(title)}</h2><p>${esc(text)}</p>${retry ? '<button class="textbtn mono" type="button" id="retry">Try again</button>' : ''}</div>`;
-  if (retry) $('retry').onclick = retry;
-}
-
-async function lookup(q, push = true) {
-  q = q.trim();
-  if (!q) return;
-  const my = ++run;
-  input.value = q;
-  if (push) history.pushState({q}, '', `?q=${encodeURIComponent(q)}`);
-  document.title = `${q} · SEC comment letters`;
-  setBusy(true);
-  showSkeleton();
-  showProgress(`Finding ${q} on the SEC’s site…`, 0.03);
-  status.textContent = `Finding ${q} on the SEC’s site`;
-  let data;
-  try {
-    data = await api(`/api/sec/company?q=${encodeURIComponent(q)}`);
-  } catch (e) {
-    if (my !== run) return;
-    setBusy(false);
-    if (e.kind === 'not_found') return showNote(`No company found for “${q}”`, 'Check the ticker, or try the company’s name. This covers companies that file with the SEC and have a current ticker or name on EDGAR.');
-    if (e.kind === 'sec_unavailable' || e.kind === 'network') return showNote('SEC isn’t answering right now', `${e.message} EDGAR is sometimes slow or down for maintenance. Try again in a minute.`, () => lookup(q, false));
-    return showNote('Something went wrong', e.message, () => lookup(q, false));
-  }
-  if (my !== run) return;
-  if (data.choices) {
-    setBusy(false); status.textContent = '';
-    result.innerHTML = `<div class="note"><h2>A few companies match “${esc(q)}”</h2><p>Pick one.</p></div>
-      <div class="choices" style="margin-top:16px">${data.choices.map(c => `<button type="button" data-q="${esc(c.ticker || c.cik)}"><span class="cn">${esc(c.name)}</span><span class="mono muted">${esc(c.ticker)}</span></button>`).join('')}</div>`;
-    result.querySelectorAll('[data-q]').forEach(b => b.onclick = () => lookup(b.dataset.q));
-    return;
-  }
-  document.title = `${data.name} · SEC comment letters`;
-  if (!data.letters.length) {
-    setBusy(false); status.textContent = '';
-    result.innerHTML = companyHead(data) + `<div class="note" style="margin-top:24px"><h2>No comment letters on EDGAR</h2><p>${esc(data.name)} has no SEC comment letters or responses on EDGAR. Either the SEC hasn’t reviewed its filings with comments, or the letters aren’t public yet.</p></div>`;
-    return;
-  }
-  try {
-    await loadLetters(data, my);
-  } catch (e) {
-    if (my !== run) return;
-    setBusy(false);
-    showNote('Something went wrong reading these letters', 'Try again, or open the company’s filings on sec.gov.', () => lookup(q, false));
-  }
-}
-
-const pause = ms => new Promise(r => setTimeout(r, ms));
-// Runs at most n of the given jobs at once, in the order they were added.
-function pool(n) {
-  let on = 0; const waiting = [];
-  const next = () => { while (on < n && waiting.length) { on++; const [fn, ok, no] = waiting.shift(); fn().then(ok, no).finally(() => { on--; next(); }); } };
-  return fn => new Promise((ok, no) => { waiting.push([fn, ok, no]); next(); });
-}
-
-const STALL_MS = 2500;   // a group of letters normally takes about a second; past this, start the next one meanwhile
-const MAX_GROUPS = 3;    // groups being waited on at once, to stay under SEC's request limit
-const PDFS_AT_ONCE = 3;
-
-// Reads letters newest first and shows each review as soon as its letters are in.
-async function loadLetters(data, my) {
-  const letters = data.letters.map(x => ({...x}));
-  const byAcc = new Map(letters.map(L => [L.acc, L]));
-  const total = letters.length, failed = [], retry = [], pdfJobs = [];
-  const inPool = pool(PDFS_AT_ONCE);
-  let done = 0, doing = 'Pulling letters from the SEC…', lastMove = Date.now(), drawTimer = 0;
-
-  result.innerHTML = companyHead(data) + progressHtml() + '<div class="threads" id="threads"></div>';
-  status.textContent = `Pulling ${total} letter${total === 1 ? '' : 's'} from the SEC`;
-  const view = new Map();
-  const tick = () => showProgress(`${Date.now() - lastMove > 4000 ? 'SEC is slow, still pulling…' : doing} ${done} of ${total}`, 0.05 + 0.95 * done / total);
-  const draw = () => { drawTimer = 0; if (my === run) drawPartial(data, letters, view); };
-  const ready = L => { L.ready = true; done++; lastMove = Date.now(); tick(); drawTimer ||= setTimeout(draw, 80); };
-
-  const getGroup = async (group, tries) => {
-    for (let t = 1; ; t++) {
-      try { return (await api(`/api/sec/letters?cik=${data.cik}&a=${group.map(L => L.acc).join(',')}`)).letters; }
-      catch (e) { if (t >= tries || my !== run) return group.map(L => ({acc: L.acc, error: e.message})); await pause(1500); }
-    }
-  };
-  const readPdf = async (L, info) => {
-    if (my !== run) return;
-    let text = '';
-    try { text = await PDFText.extract(await api(`/api/sec/pdf?cik=${data.cik}&a=${L.acc}&name=${encodeURIComponent(info.file || L.doc)}`, 'buf')); }
-    catch (e) { failed.push(L); L.failed = true; }
-    if (my !== run) return;
-    const usable = (text.match(/[A-Za-z]/g) || []).length > 60;
-    analyze(L, usable ? {...info, head: text.slice(0, 6000), tail: text.length > 6000 ? text.slice(-2500) : ''} : info, data.name);
-    if (!usable && !L.failed) L.scanned = true;
-    ready(L);
-  };
-  const take = (infos, lastTry) => {
-    if (my !== run) return;
-    for (const info of infos) {
-      const L = byAcc.get(info.acc); if (!L || L.ready) continue;
-      if (info.error && !lastTry) { retry.push(L); continue; }
-      if (info.error) { failed.push(L); L.failed = true; analyze(L, {}, data.name); ready(L); continue; }
-      // The short wait lets the server finish saving its copy of the PDF, so reading it isn't another trip to SEC.
-      if (info.kind === 'pdf') { pdfJobs.push(pause(300).then(() => inPool(() => readPdf(L, info)))); continue; }
-      analyze(L, info, data.name); ready(L);
-    }
-  };
-
-  tick(); draw();
-  const clock = setInterval(() => { if (my === run) tick(); }, 1000);
-  try {
-    const waiting = new Set(), groups = [];
-    for (let i = 0; i < total; i += 8) {
-      const job = getGroup(letters.slice(i, i + 8), 2).then(infos => take(infos, false)).finally(() => waiting.delete(job));
-      waiting.add(job); groups.push(job);
-      // Normally one group at a time. If SEC stalls on one, move on and let it catch up.
-      await Promise.race([job, pause(STALL_MS)]);
-      while (waiting.size >= MAX_GROUPS) await Promise.race(waiting);
-      if (my !== run) return;
-    }
-    await Promise.all(groups);
-    // Letters SEC didn't answer the first time get one more try after a short pause.
-    if (retry.length) {
-      doing = 'Asking the SEC again…'; tick();
-      await pause(2000);
-      for (let i = 0; i < retry.length && my === run; i += 8) take(await getGroup(retry.slice(i, i + 8), 1), true);
-    }
-    if (my !== run) return;
-    doing = 'Reading the PDF letters…'; tick();
-    await Promise.all(pdfJobs);
-  } finally { clearInterval(clock); clearTimeout(drawTimer); }
-  if (my !== run) return;
-  setBusy(false);
-  render(data, letters, failed, view);
-}
-
-function companyHead(data) {
-  const facts = [`CIK ${data.cik}`, data.tickers.join(', '), data.exchanges.join(', ')].filter(Boolean);
-  return `<section class="company"><h2>${esc(data.name)}</h2><div class="facts mono muted">${facts.map(esc).join('<span aria-hidden="true">·</span>')}</div></section>`;
-}
-
-function letterHtml(L, cik) {
-  const url = `https://www.sec.gov/Archives/edgar/data/${cik}/${L.acc.replace(/-/g, '')}/${L.doc || L.acc + '.txt'}`;
-  let excerpt;
-  // SEC didn't answer for this letter after both tries: put the way to read it where the preview would be.
-  if (L.failed) return `<li class="letter ${L.form === 'UPLOAD' ? 'sec' : 'co'}">
-    <div class="when mono">${fmtDate(L.date)}</div>
-    <div class="body">
-      <div class="who">${esc(L.who || (L.form === 'UPLOAD' ? 'SEC staff' : ''))}</div>
-      <p class="excerpt missing">SEC didn’t answer when this page asked for the letter, so there’s no preview.</p>
-      <a class="src src-open" href="${esc(url)}" target="_blank" rel="noopener">Open this letter on sec.gov →</a>
-    </div>
-  </li>`;
-  if (L.scanned) excerpt = `<p class="excerpt missing">This letter is a scanned image, so there’s no text to preview.</p>`;
-  else if (!L.excerpt) excerpt = `<p class="excerpt missing">No text preview for this letter.</p>`;
-  else excerpt = `<p class="excerpt">${esc(L.excerpt)}</p>`;
-  const kind = L.form === 'UPLOAD' ? 'sec' : 'co';
-  return `<li class="letter ${kind}">
-    <div class="when mono">${fmtDate(L.date)}</div>
-    <div class="body">
-      <div class="who">${esc(L.who)}${L.whoDetail ? ` <span>· ${esc(L.whoDetail)}</span>` : ''}${L.closing ? '<span class="mono closing-tag">· closing letter</span>' : ''}</div>
-      ${excerpt}
-      <a class="src mono" href="${esc(url)}" target="_blank" rel="noopener">Original on sec.gov →</a>
-    </div>
-  </li>`;
-}
-
-function threadHtml(t, cik) {
-  const n = t.letters.length, d = days(t.first, t.last);
-  return `<details class="thread">
-      <summary>
-        <h3 class="ttl">${esc(t.label || 'Filing not named in the letters')}</h3>
-        <span class="toggle" aria-hidden="true"></span>
-        <div class="tmeta mono muted">
-          <span>${fmtRange(t.first, t.last)}</span>
-          <span>${n} letter${n === 1 ? '' : 's'}${d > 0 ? ` over ${d} day${d === 1 ? '' : 's'}` : ''}</span>
-          <span class="state${t.closed ? ' closed' : ''}"><i></i>${t.closed ? 'Closed by SEC' : 'No closing letter on EDGAR'}</span>
-        </div>
-      </summary>
-      <ol class="letters">${t.letters.map(L => letterHtml(L, cik)).join('')}</ol>
-    </details>`;
-}
-
-// Puts rows into the list, leaving any that haven't changed exactly as they are, so a review someone
-// opened, closed or is reading stays that way while the rest load.
-function fillList(rows, view) {
-  const list = $('threads'), next = new Map();
-  rows.forEach((row, i) => {
-    let v = view.get(row.key);
-    if (!v || v.html !== row.html) {
-      const box = document.createElement('div'); box.innerHTML = row.html;
-      const el = box.firstElementChild;
-      if (el.tagName === 'DETAILS') el.open = v ? v.el.open : i < 3;
-      v = {html: row.html, el};
-    }
-    next.set(row.key, v);
-  });
-  const keep = new Set([...next.values()].map(v => v.el));
-  for (const el of [...list.children]) if (!keep.has(el)) el.remove();
-  let i = 0; for (const el of keep) { if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null); i++; }
-  view.clear(); next.forEach((v, k) => view.set(k, v));
-}
-const threadRow = (t, cik) => ({key: t.letters[0].acc, html: threadHtml(t, cik)});
-
-// While letters are still coming in: show the reviews that look complete, and placeholders for the rest.
-// A review waits if a letter that hasn't loaded yet is close enough in time to belong to it.
-const NEAR_DAYS = 150;
-function drawPartial(data, letters, view) {
-  const pending = letters.filter(L => !L.ready);
-  const { threads } = buildThreads(letters.filter(L => L.ready), data.index || {});
-  const waits = t => pending.some(L => days(L.date, t.first) <= NEAR_DAYS && days(t.last, L.date) <= NEAR_DAYS);
-  const rows = threads.map((t, i) => waits(t) ? null : threadRow(t, data.cik));
-  while (rows.length && !rows[rows.length - 1]) rows.pop();
-  const more = pending.length ? Math.max(2, 3 - rows.length) : 0;
-  for (let i = 0; i < more; i++) rows.push(null);
-  fillList(rows.map((r, i) => r || {key: `sk${i}`, html: skThread(i < 3)}), view);
-}
-
-function render(data, letters, failed, view) {
-  const { threads, others } = buildThreads(letters, data.index || {});
-  const years = letters.map(L => L.date.slice(0, 4)).sort();
-  const span = years.length ? (years[0] === years[years.length - 1] ? years[0] : `${years[0]} to ${years[years.length - 1]}`) : '';
-  const nT = threads.length, nL = letters.length;
-  const counts = `${nT} review${nT === 1 ? '' : 's'} · ${nL} letter${nL === 1 ? '' : 's'}${span ? ` · ${span}` : ''}`;
-  const p = $('progress');
-  p.classList.remove('on'); p.textContent = counts;
-  status.textContent = `Done. ${counts}`;
-  if (failed.length) p.insertAdjacentHTML('afterend', `<p class="warn mono" style="margin:-12px 0 28px">SEC didn’t answer for ${failed.length} letter${failed.length === 1 ? '' : 's'}, so ${failed.length === 1 ? 'it has' : 'they have'} no preview and the grouping may be off. <button class="textbtn mono" type="button" id="again">Try again</button></p>`);
-  fillList(threads.map(t => threadRow(t, data.cik)), view);
-  let html = '';
-  if (!threads.length) html += `<div class="note" style="margin-top:24px"><h2>No SEC reviews found</h2><p>EDGAR only has letters from ${esc(data.name)} to the SEC, with no SEC comment letters to group them under. They are listed below.</p></div>`;
-  if (others.length) {
-    html += `<details class="thread"${threads.length ? '' : ' open'} style="margin-top:32px">
-      <summary>
-        <h3 class="ttl">Company letters outside a review</h3>
-        <span class="toggle" aria-hidden="true"></span>
-        <div class="tmeta mono muted"><span>${others.length} letter${others.length === 1 ? '' : 's'}</span><span>Letters with no matching SEC letter on EDGAR, such as requests to speed up a registration</span></div>
-      </summary>
-      <ol class="letters">${others.map(L => letterHtml(L, data.cik)).join('')}</ol>
-    </details>`;
-  }
-  $('threads').insertAdjacentHTML('afterend', html);
-  if (failed.length) $('again').onclick = () => lookup(input.value, false);
-}
-
-$('form').addEventListener('submit', e => { e.preventDefault(); input.blur(); lookup(input.value); });
-document.querySelectorAll('.tries [data-q]').forEach(b => b.addEventListener('click', () => lookup(b.dataset.q)));
-window.addEventListener('popstate', () => { const q = new URLSearchParams(location.search).get('q'); if (q) lookup(q, false); else { run++; result.innerHTML = ''; status.textContent = ''; input.value = ''; setBusy(false); } });
-{ const q = new URLSearchParams(location.search).get('q'); if (q) lookup(q, false); }
-</script>
+<script src="/sec/pdf.js"></script>
+<script src="/sec/letters.js"></script>
+<script src="/sec/app.js"></script>
 </body>
 </html>

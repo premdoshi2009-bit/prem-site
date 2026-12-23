@@ -5,6 +5,8 @@
 //   GET /api/sec/company?q=AAPL         company + list of comment letters (UPLOAD / CORRESP)
 //   GET /api/sec/letters?cik=..&a=..    text of up to 8 letters (accession numbers, comma separated)
 //   GET /api/sec/pdf?cik=..&a=..&name=  a letter's PDF, for letters that SEC only publishes as PDF
+//   GET /api/sec/suggest?q=app          up to 8 companies for the search box
+//   GET /api/sec/letter?cik=..&a=..     one letter in full, for reading on the page
 //
 // /api/handwriting/* (accounts for the handwriting maker) lives in handwriting.js.
 
@@ -34,6 +36,8 @@ export default {
       if (url.pathname === '/api/sec/company') return await company(url, c);
       if (url.pathname === '/api/sec/letters') return await letters(url, c);
       if (url.pathname === '/api/sec/pdf') return await pdf(url, c);
+      if (url.pathname === '/api/sec/suggest') return await suggest(url, c);
+      if (url.pathname === '/api/sec/letter') return await fullLetter(url, c);
       return json({ error: 'not_found', message: 'Unknown endpoint.' }, 404);
     } catch (e) {
       if (e instanceof SecError) return json({ error: 'sec_unavailable', message: e.message }, e.status);
@@ -273,6 +277,28 @@ async function company(url, c) {
   });
 }
 
+// Companies for what's typed so far. SEC lists tickers biggest company first, so ties keep that order.
+async function suggest(url, c) {
+  const q = (url.searchParams.get('q') || '').trim().toLowerCase().slice(0, 40);
+  if (!q) return json({ companies: [] }, 200, 3600);
+  const t = q.replace(/[./\s]/g, '-');
+  const best = new Map();
+  for (const [ticker, cik, title] of await loadTickers(c)) {
+    const tk = ticker.toLowerCase(), name = title.toLowerCase();
+    let rank = -1;
+    if (tk === t) rank = 0;
+    else if (name.startsWith(q)) rank = 1;
+    else if (tk.startsWith(t)) rank = 2;
+    else if (q.length > 1 && name.includes(' ' + q)) rank = 3;
+    if (rank < 0) continue;
+    const prev = best.get(cik);
+    if (!prev || rank < prev.rank) best.set(cik, { ticker, cik, name: title, rank });
+  }
+  const companies = [...best.values()].sort((a, b) => a.rank - b.rank).slice(0, 8)
+    .map(({ ticker, cik, name }) => ({ ticker, cik, name }));
+  return json({ companies }, 200, 3600);
+}
+
 /* ---------------- letters ---------------- */
 
 const ACC = /^\d{10}-\d{2}-\d{6}$/;
@@ -325,6 +351,31 @@ async function fetchLetter(cik, acc, c) {
   };
 }
 
+const FULL_MAX = 400000;   // characters; a few company letters run to hundreds of pages
+
+// The whole text of one letter. Letters SEC only has as a PDF come back as kind 'pdf' and the page reads the PDF itself.
+async function fullLetter(url, c) {
+  const cik = url.searchParams.get('cik') || '';
+  const acc = url.searchParams.get('a') || '';
+  if (!/^\d{1,10}$/.test(cik) || !ACC.test(acc)) return json({ error: 'bad_request', message: 'Bad letter request.' }, 400);
+  const key = `full-v3-${acc}`;
+  const hit = await cacheGetText(c, key);
+  if (hit) return json(JSON.parse(hit), 200, 86400);
+  const info = await withRetry(async () => {
+    const r = await secFetch(`${archiveBase(Number(cik), acc)}/${acc}.txt`, c);
+    return r ? parseSubmission(await readBody(readSubmission(r)), true) : null;
+  }, `full letter ${acc}`);
+  if (!info) return json({ error: 'not_found', message: 'That letter is not on EDGAR.' }, 404);
+  if (info.pdf) {
+    cachePut(c, `pdf-v1-${acc}`, info.pdf, TTL.letter, 'application/pdf');
+    return json({ acc, kind: 'pdf', file: info.file }, 200, 86400);
+  }
+  const text = info.text || '';
+  const out = { acc, kind: text.trim() ? info.kind : 'none', text: text.slice(0, FULL_MAX), cut: text.length > FULL_MAX };
+  cachePut(c, key, JSON.stringify(out), TTL.letter);
+  return json(out, 200, 86400);
+}
+
 // Reads the full submission text. Company letters can carry huge exhibits, so for those
 // stop once the first document (the letter itself) is complete.
 async function readSubmission(r) {
@@ -347,7 +398,7 @@ async function readSubmission(r) {
   return text;
 }
 
-function parseSubmission(raw) {
+function parseSubmission(raw, tables) {
   const header = raw.slice(0, Math.max(0, raw.indexOf('</SEC-HEADER>')) || 4000);
   const form = (header.match(/CONFORMED SUBMISSION TYPE:\s*(\S+)/) || [])[1] || '';
   const ref = (header.match(/PUBLIC REFERENCE ACCESSION NUMBER:\s*(\d{10}-\d{2}-\d{6})/) || [])[1] || '';
@@ -374,7 +425,7 @@ function parseSubmission(raw) {
     const pdf = uudecode(main.body);
     return { form, ref, kind: 'pdf', file: main.file, pdf: pdf && pdf.length > 100 ? pdf : null, text: '' };
   }
-  if (/<(html|body|p|div|font|table)[\s>]/i.test(main.body)) return { form, ref, kind: 'html', text: htmlToText(main.body) };
+  if (/<(html|body|p|div|font|table)[\s>]/i.test(main.body)) return { form, ref, kind: 'html', text: tables ? htmlWithTables(main.body) : htmlToText(main.body) };
   return { form, ref, kind: 'text', text: tidy(stripSgml(main.body)) };
 }
 
@@ -425,6 +476,32 @@ function htmlToText(h) {
     .replace(/<\/t[dh]\s*>/gi, ' ')
     .replace(/<[^>]+>/g, '');
   return tidy(decodeEntities(s));
+}
+
+// The letter's text, with each table of figures kept on a line of its own: a marker, then its rows as
+// [text, columns wide, rows tall]. Other tables only hold the page layout, so they become plain text.
+const TABLE_MARK = '\u241E';
+function htmlWithTables(h) {
+  const kept = [];
+  // Footnote numbers become raised ones, so "2018" with note 1 doesn't read as "20181".
+  h = h.replace(/<sup\b[^>]*>((?:\s|&nbsp;|<\/?(?:font|b|i|span)\b[^>]*>)*\(?\d{1,2}\)?(?:\s|&nbsp;|<\/?(?:font|b|i|span)\b[^>]*>)*)<\/sup>/gi,
+    (all, n) => n.replace(/<[^>]*>/g, '').replace(/[()]/g, '').replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]));
+  const html = h.replace(/<table\b[^>]*>((?:(?!<table\b)[\s\S])*?)<\/table\s*>/gi, (all, inside) => {
+    const rows = [];
+    for (const [, tr] of inside.matchAll(/<tr\b[^>]*>([\s\S]*?)(?=<\/tr|<tr\b|$)/gi)) {
+      const cells = [];
+      for (const [, attrs, body] of tr.matchAll(/<t[dh]\b([^>]*)>([\s\S]*?)(?=<\/t[dh]|<t[dh]\b|$)/gi)) {
+        const span = k => Math.min(60, Math.max(1, Number((attrs.match(new RegExp(`${k}\\s*=\\s*["']?(\\d+)`, 'i')) || [])[1]) || 1));
+        cells.push([htmlToText(body).replace(/\s+/g, ' '), span('colspan'), span('rowspan')]);
+      }
+      if (cells.some(x => x[0])) rows.push(cells);
+    }
+    const figures = r => r.filter(x => /^[$(\s-]*\d[\d,.]*[)%\s]*$/.test(x[0])).length;
+    if (rows.filter(r => figures(r) > 1).length < 2) return all;
+    kept.push(TABLE_MARK + JSON.stringify(rows));
+    return `\n\n${TABLE_MARK}${kept.length - 1};\n\n`;
+  });
+  return htmlToText(html).replace(new RegExp(`${TABLE_MARK}(\\d+);`, 'g'), (all, n) => kept[n] || '');
 }
 
 function tidy(s) {
