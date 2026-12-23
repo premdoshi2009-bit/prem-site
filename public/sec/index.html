@@ -84,6 +84,9 @@ button{border:0;background:none;padding:0;cursor:pointer;text-align:left}
 .sugg{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 8px);padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(21,23,27,.12);animation:rise .18s var(--ease)}
 .sugg li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:center;height:44px;padding:0 12px;border-radius:8px;cursor:pointer}
 .sugg li[aria-selected=true]{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+.sugg .all{grid-template-columns:minmax(0,1fr)}
+.sugg .all:not(:first-child){position:relative;margin-top:9px}
+.sugg .all:not(:first-child)::before{content:"";position:absolute;left:8px;right:8px;top:-5px;height:1px;background:var(--line)}
 .sugg .cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tries{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;min-height:24px}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -106,7 +109,13 @@ button{border:0;background:none;padding:0;cursor:pointer;text-align:left}
 .index{border-top:1px solid var(--line-strong);padding:24px 0 clamp(48px,8vh,80px);display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px 48px}
 .index h2{font-weight:500;font-size:20px;line-height:28px}
 .index ul{margin-top:-12px}
-.index li a{display:grid;grid-template-columns:128px minmax(0,1fr) 48px;gap:4px 16px;padding:12px;margin:0 -12px;width:calc(100% + 24px);border-radius:8px;text-decoration:none;align-items:baseline;transition:background-color .15s var(--ease)}
+.index .sub{margin-top:8px;font-size:16px;line-height:24px;color:var(--text2);max-width:32ch;text-wrap:pretty}
+.index .btn{margin-top:12px}
+.sk-row{display:grid;grid-template-columns:176px minmax(0,1fr);gap:16px;padding:20px 0;height:52px}
+.sk-row .sk{height:12px}
+.sk-row .sk + .sk{max-width:380px}
+.hints{display:flex;flex-direction:column;gap:8px}
+.index li a{display:grid;grid-template-columns:176px minmax(0,1fr) 56px;gap:4px 16px;padding:12px;margin:0 -12px;width:calc(100% + 24px);border-radius:8px;text-decoration:none;align-items:baseline;transition:background-color .15s var(--ease)}
 .index li a:hover{background:var(--raise)}
 .index .co{font-weight:500}
 .index .hook{color:var(--text2)}
@@ -192,6 +201,28 @@ button{border:0;background:none;padding:0;cursor:pointer;text-align:left}
 .choices button{display:flex;justify-content:space-between;gap:16px;align-items:baseline;border-bottom:1px solid var(--line);padding:12px 0}
 .choices button:hover .cn{text-decoration:underline;text-underline-offset:4px}
 
+/* ---------- a phrase across every letter ---------- */
+.by{margin:8px 0 0 -12px;padding:0}
+.years{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,72px);border-top:1px solid var(--line-strong);padding:20px 0 24px}
+.years button{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:20px 96px 28px;justify-items:center;border-radius:8px;min-width:0;transition:background-color .15s var(--ease)}
+.years button:disabled{cursor:default}
+.years button:not(:disabled):hover,.years button[aria-pressed=true]{background:var(--raise)}
+.years .n{font-size:12px;color:var(--text2)}
+.years .y{font-size:12px;line-height:28px;color:var(--text3)}
+.col-b{display:block;width:min(28px,calc(100% - 4px));height:96px;border-bottom:1px solid var(--line)}
+.col-b i{display:block;height:100%;border-radius:2px 2px 0 0;background:var(--sec);transform:scaleY(0);transform-origin:bottom;transition:transform .4s var(--ease),opacity .15s var(--ease)}
+.years.co i{background:var(--fg)}
+.years.dim button:not([aria-pressed=true]) i{opacity:.24}
+.hits{border-top:1px solid var(--line-strong)}
+.hit{border-bottom:1px solid var(--line)}
+.hit a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:baseline;padding:20px 12px;margin:0 -12px;border-radius:8px;text-decoration:none;transition:background-color .15s var(--ease)}
+.hit a:hover{background:var(--raise)}
+.hit > .sk{height:12px;margin:16px 0}
+.say{grid-column:1/-1;font-family:var(--letter);font-size:19px;line-height:28px;max-width:76ch;min-height:56px;text-wrap:pretty}
+.say.quiet{font-family:var(--sans);font-size:16px}
+.say .sk{height:12px;margin:8px 0}
+.more{display:flex;align-items:center;gap:16px;padding-top:24px}
+
 /* placeholders in the shape of what is still loading */
 .sk{display:block;border-radius:4px;background:color-mix(in srgb,var(--fg) 11%,transparent);animation:sk 1.6s ease-in-out infinite}
 @keyframes sk{50%{opacity:.45}}
@@ -237,10 +268,20 @@ button{border:0;background:none;padding:0;cursor:pointer;text-align:left}
 .sheet .grid td:empty{padding:0;min-width:4px}
 .sheet .grid td.wrap{white-space:normal;min-width:200px}
 .sheet .grid td:not(:first-child):not(:empty){padding-left:4px}
+.sheet .ans{margin:-4px 0 24px;border-left:2px solid var(--fg);font-size:18px;line-height:27px}
+.ans summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:8px 12px 8px 16px;font-family:var(--sans);font-weight:500;font-size:16px;line-height:24px;transition:background-color .15s var(--ease)}
+.ans summary::-webkit-details-marker{display:none}
+.ans summary:hover{background:#15171b0a}
+.ans summary .mono{font-weight:400}
+.ans summary .ico{margin-left:auto;transition:transform .2s var(--ease)}
+.ans[open] summary .ico{transform:rotate(180deg)}
+.ans > div{padding:8px 0 4px 16px}
+.ans > div > :last-child{margin-bottom:0}
 .sheet .found{scroll-margin:120px}
 .rfoot{max-width:760px;margin:24px auto 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
 .legend{max-width:760px;margin:0 auto 16px;display:flex;gap:8px;align-items:center}
-.legend::before{content:"";width:2px;height:16px;background:var(--sec)}
+.ans-bar{justify-content:space-between}
+.legend:not(.ans-bar)::before{content:"";width:2px;height:16px;background:var(--sec)}
 
 footer{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line-strong);padding-top:16px}
 main + footer{margin-top:0}
@@ -262,6 +303,9 @@ footer p{max-width:84ch}
   .exchange-nav{margin-left:0}
   .quote{font-size:21px;line-height:29px}
   .answer .quote{font-size:19px;line-height:27px}
+  .years.many button:not(:nth-child(3n+1)) .y{visibility:hidden}
+  .years.many .n{font-size:0}
+  .say{font-size:18px;line-height:26px}
   .index li a{grid-template-columns:minmax(0,1fr) auto}
   .index .hook{grid-column:1/-1;grid-row:2}
   [data-view=company] main{padding-top:32px}
@@ -310,16 +354,16 @@ footer p{max-width:84ch}
   <section class="intro" id="intro">
     <div class="pitch">
       <h1>What <em>the SEC asked</em>, and what the company said back</h1>
-      <p class="lede">When the SEC reviews a company’s filings, its staff writes with questions and the company writes back. Look up a company to read the letters.</p>
+      <p class="lede">When the SEC reviews a company’s filings, its staff writes with questions and the company writes back. Look up a company, or any phrase across every letter.</p>
       <form class="search" id="form" role="search">
         <div class="field">
-          <input id="q" name="q" type="search" placeholder="Ticker or company" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" required maxlength="80" aria-label="Ticker or company" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list">
+          <input id="q" name="q" type="search" placeholder="Company or phrase" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" required maxlength="80" aria-label="Ticker, company or phrase" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list">
           <kbd class="key mono" aria-hidden="true">/</kbd>
           <ul class="sugg" id="sugg" role="listbox" aria-label="Companies" hidden></ul>
         </div>
         <button class="btn" type="submit" id="go">Look up</button>
       </form>
-      <div class="tries mono" id="tries"></div>
+      <div class="hints"><div class="tries mono" id="tries"></div><div class="tries mono" id="ideas"></div></div>
     </div>
     <div>
       <div class="exchange" id="exchange" aria-live="polite"></div>
@@ -328,6 +372,11 @@ footer p{max-width:84ch}
         <button class="btn second" type="button" id="next-ex">Another one</button>
       </div>
     </div>
+  </section>
+
+  <section class="index" id="new">
+    <div><h2>Just made public</h2><p class="sub">SEC letters stay private until a review is over. These came out in the last few days.</p></div>
+    <div><ul id="new-list"></ul><button class="btn second" type="button" id="new-more" hidden></button></div>
   </section>
 
   <section class="index" id="index">

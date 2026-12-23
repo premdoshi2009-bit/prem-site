@@ -309,7 +309,7 @@ function usualReply(threads) {
 
 /* ---------------- laying out a whole letter ---------------- */
 // SEC's text copies repeat the page header in pieces ("FirstName LastNameElon Musk", "Comapany NameTesla, Inc."). Drop those lines.
-const GARBLE = /FirstName|LastName|Comapany|^\s*NameP?\b/;
+const GARBLE = /FirstName|LastName|Comapany|\bName(?=[A-Z][a-z])|^\s*NameP?\b/;
 const DATE_BIT = /^((January|February|March|April|May|June|July|August|September|October|November|December)\s*)?\d{0,2},?\s*(\d{4})?(\s*(Page|\d{1,2},?|\d{4}|(January|February|March|April|May|June|July|August|September|October|November|December)))*\s*\d*$/;
 function dropPageBits(lines) {
   const bad = lines.map(l => GARBLE.test(l));
@@ -317,6 +317,17 @@ function dropPageBits(lines) {
   const near = i => { for (let k = Math.max(0, i - 3); k <= i + 3 && k < bad.length; k++) if (bad[k]) return true; return false; };
   const names = new Set(lines.filter((l, i) => bad[i]).join(' ').match(/(?:LastName|Name)([A-Z][^\n]*?)(?=\s*(?:Comapany|FirstName|$))/g)?.map(x => x.replace(/^(LastName|Name)/, '').trim()) || []);
   return lines.filter((l, i) => !bad[i] && !(near(i) && l && (DATE_BIT.test(l) || /^Page \d+/.test(l) || names.has(l))));
+}
+
+// Letterheads and page footers that a page break left in the middle of the text: lines from the address block
+// that come back later, and address or law-firm lines that repeat.
+const FURNITURE = /\b\d{5}(-\d{4})?\b|\b(LLP|L\.L\.P|Street|Road|Avenue|Suite|FOIA|Confidential Treatment)\b|www\.|^[TFOP]:? ?[+(\d]/i;
+function dropFurniture(lines) {
+  const greet = lines.findIndex(l => /^(Dear\s|Ladies and Gentlemen|Gentlemen:|To Whom)/i.test(l)); if (greet < 0) return lines;
+  const end = lines.findIndex((l, i) => i > greet && l.length < 60 && SIGNOFF_RE.test(l));
+  const top = new Set(lines.slice(0, greet).filter(l => l.length > 3 && l.length < 90 && !/^(Re:|Form|Filed|File No)/i.test(l))), times = new Map();
+  for (const l of lines) times.set(l, (times.get(l) || 0) + 1);
+  return lines.filter((l, i) => !l || i <= greet || (end > 0 && i >= end) || l[0] === '\u241E' || !(top.has(l) || (l.length < 110 && times.get(l) > 1 && FURNITURE.test(l))));
 }
 
 const norm = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -332,10 +343,33 @@ function tableRow(l) {
   return [label, ...m[0].replace(/\$\s+/g, '$').replace(/\s+(?=[%)])/g, '').trim().split(/\s+/)];
 }
 
+// Matches a phrase whatever the spacing and punctuation between its words. loose also accepts longer forms ("tweet" in "tweeted").
+function phraseRe(phrase, loose) {
+  const words = phrase.match(/[\p{L}\d]+/gu) || [];
+  return words.length ? new RegExp(`(?<![\\p{L}\\d])${words.map(w => w + (loose ? '[\\p{L}\\d]*' : '')).join('[^\\p{L}\\d]+')}(?![\\p{L}\\d])`, 'giu') : null;
+}
+// The part of a letter around a phrase, as [before, phrase, after], or null when it isn't there.
+function around(text, phrase) {
+  const flat = dropPageBits(text.replace(/\u241E.*/g, '').split('\n').map(l => l.trim())).join(' ').replace(/\s+/g, ' ');
+  // The address block often holds the company's name, so look past the greeting first, and at the questions before anything else.
+  const dear = Math.max(0, flat.search(/\b(Dear |Ladies and Gentlemen)/)), ask = flat.slice(dear).search(/\s1[.)]\s/);
+  let m = null;
+  for (const loose of [false, true]) for (const from of [ask < 0 ? dear : dear + ask, dear, 0]) {
+    const re = phraseRe(phrase, loose); if (m || !re) break;
+    re.lastIndex = from; m = re.exec(flat);
+  }
+  if (!m) return null;
+  let a = Math.max(0, m.index - 130), b = Math.min(flat.length, m.index + m[0].length + 170);
+  const start = flat.slice(a, m.index).search(/[.?!]\s+(?=[A-Z“"])/);   // begin at a sentence when one starts nearby
+  if (start >= 0) a += start + 2; else if (a) a = flat.indexOf(' ', a) + 1;
+  if (b < flat.length) b = Math.max(flat.lastIndexOf(' ', b), m.index + m[0].length);
+  return [(a && start < 0 ? '… ' : '') + flat.slice(a, m.index).trimStart(), m[0], flat.slice(m.index + m[0].length, b) + (b < flat.length ? ' …' : '')];
+}
+
 // Turns a letter's text into paragraphs. Lines SEC wrapped are joined back together; addresses and sign-offs keep their lines.
 // asked: the SEC letter being answered, to tell its quoted questions from the company's answers.
 function layoutLetter(text, isCompany, asked) {
-  const lines = dropPageBits(text.replace(/\r/g, '').split('\n').map(l => l.replace(/\s+/g, ' ').trim()));
+  const lines = dropFurniture(dropPageBits(text.replace(/\r/g, '').split('\n').map(l => l.replace(/\s+/g, ' ').trim())));
   const blocks = []; let cur = [];
   const flush = () => { if (cur.length) blocks.push(cur); cur = []; };
   let phase = 'top';   // top (address) -> body -> end (sign-off)
@@ -392,4 +426,41 @@ function layoutLetter(text, isCompany, asked) {
     if ((n.length > 20 && askedNorm.includes(n)) || n.length > 50 && (askedNorm.includes(n.slice(0, 90)) || askedNorm.includes(n.slice(-90)))) b.kind = 'asked';
   }
   return out;
+}
+
+/* ---------------- putting answers next to questions ---------------- */
+// blocks: the SEC letter laid out. replies: [{L, text}], the company's letters before the SEC wrote again, oldest first.
+// Returns [{at, L, blocks}]: the answer to show after blocks[at]. Only questions the company quoted back can be matched.
+function pairAnswers(blocks, replies) {
+  const qs = [];
+  blocks.forEach((b, i) => {
+    if (b.kind === 'p' && /^\(?\d{1,3}[.)]\s/.test(b.text)) qs.push({at: i, text: b.text});
+    else if (qs.length && b.kind === 'p' && qs[qs.length - 1].at === i - 1 && !/^You may contact|^(Please )?(contact|direct)|^We (urge|remind)|^In (responding|closing)/i.test(b.text)) { qs[qs.length - 1].at = i; qs[qs.length - 1].text += ' ' + b.text; }
+  });
+  if (!qs.length) return [];
+  const bare = t => norm(t).replace(/^(comment(no)?)?\d{1,3}(?=[a-z])/, '');
+  for (const q of qs) q.norm = bare(q.text);
+  const all = blocks.map(b => b.text || '').join(' '), letterNorm = norm(all);
+  for (const {L, text} of replies) {
+    let cur = null; const got = new Map(), laid = layoutLetter(text, true, all), seen = new Map();
+    for (const b of laid) if (b.text && b.text.length < 70) seen.set(b.text, (seen.get(b.text) || 0) + 1);
+    for (const b of laid) {
+      // Letterheads and page footers land in the middle of answers; they repeat, or look like an address.
+      if (b.text && (seen.get(b.text) > 1 || !/[\p{L}\d]/u.test(b.text) || (b.text.length < 70 && /\b(Street|Avenue|Suite|P\.? ?O\.? Box|Floor|Telephone|Facsimile)\b/.test(b.text) && !/[.?!]$/.test(b.text)))) continue;
+      if (/contact the undersigned|(do not|don’t) hesitate to (contact|call)|^\*[\s*]+$/i.test(b.text || '')) { cur = null; continue; }
+      if (b.kind === 'lines') { cur = null; continue; }
+      if (b.kind === 'folio' || b.kind === 'label') continue;
+      const n = b.text ? bare(b.text) : '';
+      if (b.kind === 'asked') { const q = qs.find(q => q.norm.includes(n.slice(0, 80)) || q.norm.includes(n.slice(-80))); if (q) cur = q; continue; }
+      if ((b.kind === 'head' || (n.length > 8 && n.length < 90)) && letterNorm.includes(n)) { cur = null; continue; }   // the next section starts
+      if (!cur) continue;
+      const c = b.kind === 'p' ? {...b, text: b.text.replace(/^((The )?Company('|’)?s? )?(Response|Answer)( to Comment( No\.?)? ?\d+)?\s*[:.]\s*/i, '')} : b;
+      if (c.kind !== 'p' || c.text) (got.get(cur) || got.set(cur, []).get(cur)).push(c);
+    }
+    for (const [q, list] of got) {
+      while (list.length && (list[list.length - 1].kind === 'head' || (list[list.length - 1].text || 'xxxxxxxxxxxxxxxx').length < 12)) list.pop();
+      if (!q.done && list.some(b => b.kind !== 'p' || b.text.length > 20)) q.done = {at: q.at, L, blocks: list};
+    }
+  }
+  return qs.filter(q => q.done).map(q => q.done);
 }

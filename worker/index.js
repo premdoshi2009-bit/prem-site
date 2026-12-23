@@ -7,6 +7,8 @@
 //   GET /api/sec/pdf?cik=..&a=..&name=  a letter's PDF, for letters that SEC only publishes as PDF
 //   GET /api/sec/suggest?q=app          up to 8 companies for the search box
 //   GET /api/sec/letter?cik=..&a=..     one letter in full, for reading on the page
+//   GET /api/sec/search?q=..&by=sec     letters from every company that contain a phrase (by=sec or by=co)
+//   GET /api/sec/new                    the last days EDGAR published filings; add ?d=20261221 for that day's letters
 //
 // /api/handwriting/* (accounts for the handwriting maker) lives in handwriting.js.
 
@@ -21,6 +23,8 @@ const TTL = {
   company: 6 * 3600,           // new letters show up now and then
   letter: 30 * 24 * 3600,      // a filed letter never changes
   missing: 24 * 3600,          // a letter EDGAR answered 404 for
+  search: 24 * 3600,           // which letters contain a phrase
+  days: 3600,                  // the list of days with new filings; EDGAR adds one each evening
 };
 
 export default {
@@ -38,6 +42,8 @@ export default {
       if (url.pathname === '/api/sec/pdf') return await pdf(url, c);
       if (url.pathname === '/api/sec/suggest') return await suggest(url, c);
       if (url.pathname === '/api/sec/letter') return await fullLetter(url, c);
+      if (url.pathname === '/api/sec/search') return await search(url, c);
+      if (url.pathname === '/api/sec/new') return await newLetters(url, c);
       return json({ error: 'not_found', message: 'Unknown endpoint.' }, 404);
     } catch (e) {
       if (e instanceof SecError) return json({ error: 'sec_unavailable', message: e.message }, e.status);
@@ -64,15 +70,16 @@ class SecError extends Error {
 
 const RETRY_PAUSE_MS = 1500;
 
-// Runs fn; if SEC was slow or limiting, waits a moment and runs it once more.
-async function withRetry(fn, what) {
-  try {
-    return await fn();
-  } catch (e) {
-    if (!(e instanceof SecError) || !e.retryable) throw e;
-    console.warn(`Retrying ${what} after: ${e.message}`);
-    await sleep(RETRY_PAUSE_MS);
-    return await fn();
+// Runs fn; if SEC was slow or limiting, waits a moment and runs it again (once, unless told otherwise).
+async function withRetry(fn, what, times = 1, pauseMs = RETRY_PAUSE_MS) {
+  for (let n = 0; ; n++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!(e instanceof SecError) || !e.retryable || n >= times) throw e;
+      console.warn(`Retrying ${what} after: ${e.message}`);
+      await sleep(pauseMs);
+    }
   }
 }
 
@@ -349,6 +356,105 @@ async function fetchLetter(cik, acc, c) {
       head: text.slice(0, 6000), tail: text.length > 6000 ? text.slice(-2500) : '',
     },
   };
+}
+
+/* ---------------- a phrase, across every company ---------------- */
+
+// One page (100 files) of EDGAR's full-text search, kept to comment letters. A letter can be there twice, as a PDF
+// and as text, so files are folded into letters; total and next count files, which is how EDGAR pages them.
+const SEARCH_PAGE = 100;
+async function search(url, c) {
+  const q = (url.searchParams.get('q') || '').replace(/["\u201C\u201D<>\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+  const by = url.searchParams.get('by') === 'co' ? 'CORRESP' : 'UPLOAD';
+  const from = Math.min(9900, Math.max(0, Math.floor(Number(url.searchParams.get('from')) / SEARCH_PAGE) * SEARCH_PAGE || 0));
+  if (q.length < 2) return json({ error: 'bad_request', message: 'Type at least two letters.' }, 400);
+  const key = `search-v1-${by}-${from}-${encodeURIComponent(q.toLowerCase())}`;
+  const hit = await cacheGetText(c, key);
+  if (hit) return json(JSON.parse(hit), 200, 3600);
+  const today = new Date().toISOString().slice(0, 10);
+  const j = await withRetry(async () => {
+    const r = await secFetch(`https://efts.sec.gov/LATEST/search-index?q=${encodeURIComponent(`"${q}"`)}&forms=${by}&dateRange=custom&startdt=2001-01-01&enddt=${today}&from=${from}`, c);
+    const body = r && await readBody(r.json());
+    if (!body || !body.hits || !Array.isArray(body.hits.hits)) throw new SecError('SEC\u2019s search is having trouble right now.', 502, true);
+    return body.hits;
+  }, `search ${by} ${from}`, 3, 700);   // this service often fails once or twice, then works
+  const found = new Map();
+  for (const h of j.hits) {
+    const x = h._source || {}, cik = Number((x.ciks || [])[0]);
+    if (!ACC.test(x.adsh || '') || !cik || found.has(x.adsh)) continue;
+    const name = String((x.display_names || [])[0] || '').replace(/\s*\(CIK \d+\)\s*$/, '').replace(/\s+\([^()]*\)\s*$/, '').trim();
+    found.set(x.adsh, { acc: x.adsh, cik, name, date: x.file_date });
+  }
+  const total = Number(j.total && j.total.value) || 0, next = from + SEARCH_PAGE;
+  const out = { total, next: j.hits.length && next < Math.min(total, 10000) ? next : null, letters: [...found.values()] };
+  cachePut(c, key, JSON.stringify(out), TTL.search);
+  return json(out, 200, 3600);
+}
+
+/* ---------------- letters that just became public ---------------- */
+
+// EDGAR dates a letter by the day it was sent, which can be months before anyone may read it. Its index for each day
+// lists what was published that day, so that is where new letters show up.
+const DAY_INDEX = 'https://www.sec.gov/Archives/edgar/daily-index';
+const DAYS_SHOWN = 6;
+async function newLetters(url, c) {
+  const d = url.searchParams.get('d');
+  if (d === null) return json({ days: await publishedDays(c) }, 200, 900);
+  if (!/^20\d{6}$/.test(d) || !(await publishedDays(c)).includes(d)) return json({ error: 'not_found', message: 'No filings listed for that day.' }, 404);
+  const key = `newday-v1-${d}`;
+  let text = await cacheGetText(c, key);
+  if (!text) {
+    const index = await withRetry(async () => {
+      const r = await secFetch(`${quarterOf(d)}/form.${d}.idx`, c);
+      if (!r) throw new SecError('SEC has not posted that day yet.', 502);
+      return readBody(r.text());
+    }, `new letters ${d}`);
+    text = JSON.stringify({ day: d, companies: lettersInIndex(index, await loadTickers(c)) });
+    cachePut(c, key, text, TTL.letter);
+  }
+  return json(JSON.parse(text), 200, 3600);
+}
+const quarterOf = d => `${DAY_INDEX}/${d.slice(0, 4)}/QTR${Math.ceil(Number(d.slice(4, 6)) / 3)}`;
+
+async function publishedDays(c) {
+  const hit = await cacheGetText(c, 'days-v1');
+  if (hit) return JSON.parse(hit);
+  const now = new Date(), days = [];
+  // Early in a quarter the last few days are still in the one before.
+  for (let back = 0; back < 2 && days.length < DAYS_SHOWN; back++) {
+    const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back * 3, 1));
+    const j = await withRetry(async () => {
+      const r = await secFetch(`${DAY_INDEX}/${at.getUTCFullYear()}/QTR${Math.floor(at.getUTCMonth() / 3) + 1}/index.json`, c);
+      return r ? readBody(r.json()) : null;
+    }, 'list of days');
+    for (const x of (j && j.directory && j.directory.item) || []) { const m = /^form\.(\d{8})\.idx$/.exec(x.name); if (m) days.push(m[1]); }
+  }
+  const list = days.sort().reverse().slice(0, DAYS_SHOWN);
+  if (list.length) cachePut(c, 'days-v1', JSON.stringify(list), TTL.days);
+  return list;
+}
+
+// Lines look like "UPLOAD   Company Name   1234567   20260422   edgar/data/…". They are sorted by form, so jump to each block.
+function lettersInIndex(index, tickers) {
+  const byCik = new Map();
+  for (const form of ['UPLOAD', 'CORRESP']) {
+    let i = index.indexOf(`\n${form} `);
+    while (i >= 0 && index.startsWith(`${form} `, i + 1)) {
+      const end = index.indexOf('\n', i + 1), line = index.slice(i + 1, end < 0 ? undefined : end);
+      const m = /^\S+\s+(.+?)\s+(\d{1,10})\s+(\d{4})-?(\d\d)-?(\d\d)\s+edgar\//.exec(line);
+      if (m) {
+        const cik = Number(m[2]), date = `${m[3]}-${m[4]}-${m[5]}`;
+        const x = byCik.get(cik) || { cik, name: m[1], ticker: '', sec: 0, co: 0, first: date, last: date };
+        x[form === 'UPLOAD' ? 'sec' : 'co']++;
+        if (date < x.first) x.first = date;
+        if (date > x.last) x.last = date;
+        byCik.set(cik, x);
+      }
+      i = end;
+    }
+  }
+  for (const [ticker, cik] of tickers) { const x = byCik.get(cik); if (x && !x.ticker) x.ticker = ticker; }
+  return [...byCik.values()].filter(x => x.sec);
 }
 
 const FULL_MAX = 400000;   // characters; a few company letters run to hundreds of pages

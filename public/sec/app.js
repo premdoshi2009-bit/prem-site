@@ -12,6 +12,7 @@ function pretty(name) {
   if (/[a-z]/.test(s)) return s;
   return s.replace(/[A-Z]+/g, (w, at) => SMALL[w] && !(at === 0 && /^(and|of|for)$/.test(SMALL[w])) ? SMALL[w] : w.length < 4 ? w : w[0] + w.slice(1).toLowerCase());
 }
+const short = name => pretty(name).replace(/,?\s+(Inc|Incorporated|Corp|Corporation|Co|Ltd|Limited|plc|LLC|L\.?P)\.?$/i, '');
 const after = n => n <= 0 ? 'same day' : n === 1 ? 'the next day' : `${n} days later`;
 
 /* ---------------- talking to the API ---------------- */
@@ -51,6 +52,44 @@ const PICKS = [
   { co:'Hertz', cik:1657853, acc:'0000000000-20-005640', yr:2020, find:'is a novel way', hook:'Told to say that selling stock while bankrupt is “a novel way” to raise money' },
   { co:'Reddit', cik:1713445, acc:'0000000000-22-002034', yr:2022, find:'we continue to object', hook:'“We continue to object” to leaving Bitcoin write-downs out of its adjusted earnings' },
 ];
+// Letters EDGAR made public in the last few days, newest day first. Companies people can look up by ticker come first.
+const NEW_FIRST = 6;
+let newRows = [];
+async function showNew() {
+  const box = $('new'), list = $('new-list');
+  if (newRows.length || box.dataset.on) return;
+  box.dataset.on = '1';
+  list.innerHTML = Array(4).fill('<li class="sk-row" aria-hidden="true"><span class="sk"></span><span class="sk"></span></li>').join('');
+  try {
+    const { days: dates } = await api('/api/sec/new');
+    const seen = new Set();
+    for (const d of dates.slice(0, 5)) {
+      let day; try { day = await api(`/api/sec/new?d=${d}`); } catch (e) { continue; }
+      const fresh = day.companies.filter(x => !seen.has(x.cik)); fresh.forEach(x => seen.add(x.cik));
+      newRows.push(...fresh.sort((a, b) => !a.ticker - !b.ticker).map(x => ({...x, day: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`})));
+      drawNew(false);
+    }
+  } catch (e) {}
+  if (!newRows.length) { box.hidden = true; delete box.dataset.on; } else drawNew(true);
+}
+let newAll = false;
+function drawNew(done) {
+  const rows = newAll ? newRows : newRows.slice(0, NEW_FIRST), today = new Date().toISOString().slice(0, 4);
+  $('new-list').innerHTML = rows.map(x => {
+    const n = [plural(x.sec, 'SEC letter'), x.co ? plural(x.co, 'reply', 'replies') : 'no reply on file'].join(', ');
+    return `<li><a href="?q=${x.cik}" data-company="${x.cik}"><span class="co">${esc(pretty(x.name))}</span><span class="hook">${n}, written ${fmtRange(x.first, x.last)}</span><span class="yr mono quiet">${fmtDate(x.day).replace(`, ${today}`, '')}</span></a></li>`;
+  }).join('');
+  const more = $('new-more'); more.hidden = !done || newAll || newRows.length <= NEW_FIRST;
+  more.textContent = `Show all ${newRows.length}`;
+}
+$('new-more').onclick = () => { newAll = true; drawNew(true); };
+$('new-list').onclick = e => { const a = e.target.closest('[data-company]'); if (a && plainClick(e)) { e.preventDefault(); lookup(a.dataset.company); } };
+
+// Phrases worth looking up across every company.
+const IDEAS = ['bitcoin', 'artificial intelligence', 'climate change', 'fantasy sports'];
+$('ideas').innerHTML = '<span class="quiet">Or search all letters for</span>' + IDEAS.map(x => `<a class="link" href="${findHref(x)}" data-find="${esc(x)}">${esc(x)}</a>`).join('');
+$('ideas').onclick = e => { const a = e.target.closest('[data-find]'); if (a && plainClick(e)) { e.preventDefault(); findPhrase(a.dataset.find); } };
+
 const letterHref = x => `?q=${x.cik}&letter=${x.acc}`;
 let exAt = 0;
 function showExchange(first) {
@@ -103,9 +142,8 @@ async function suggest() {
     catch (e) { return; }   // search still works without suggestions
   }
   if (my !== sRun || document.activeElement !== input) return;
-  sList = sCache.get(q);
-  if (!sList.length) return hideSugg();
-  sugg.innerHTML = sList.map((c, i) => `<li id="s${i}" role="option" aria-selected="false" data-i="${i}"><span class="mono">${esc(c.ticker)}</span><span class="cn">${esc(pretty(c.name))}</span></li>`).join('');
+  sList = [...sCache.get(q).slice(0, 7), { find: input.value.trim() }];
+  sugg.innerHTML = sList.map((c, i) => c.find ? `<li id="s${i}" class="all" role="option" aria-selected="false" data-i="${i}"><span class="cn">Search every letter for “${esc(c.find)}”</span></li>` : `<li id="s${i}" role="option" aria-selected="false" data-i="${i}"><span class="mono">${esc(c.ticker)}</span><span class="cn">${esc(pretty(c.name))}</span></li>`).join('');
   sugg.hidden = false; input.setAttribute('aria-expanded', 'true'); markSugg(-1);
 }
 input.addEventListener('input', () => { clearTimeout(sTimer); sTimer = setTimeout(suggest, 90); });
@@ -119,7 +157,7 @@ input.addEventListener('keydown', e => {
 });
 sugg.addEventListener('pointerdown', e => e.preventDefault());   // keep focus in the box
 sugg.addEventListener('click', e => { const li = e.target.closest('li'); if (li) pickSugg(sList[li.dataset.i]); });
-function pickSugg(c) { hideSugg(); input.blur(); lookup(c.ticker); }
+function pickSugg(c) { hideSugg(); input.blur(); if (c.find) findPhrase(c.find); else lookup(c.ticker); }
 form.addEventListener('submit', e => {
   e.preventDefault();
   if (!sugg.hidden && sAt >= 0) return pickSugg(sList[sAt]);
@@ -154,17 +192,20 @@ const skThread = open => `<div class="sk-thread" aria-hidden="true"><span class=
 function showSkeleton() {
   result.innerHTML = `<section class="company" aria-hidden="true"><h1><span class="sk"></span></h1><div class="facts"><span class="sk"></span></div></section>${progressHtml()}<div class="sk sk-chart"></div><div class="threads">${skThread(true) + skThread() + skThread()}</div>`;
 }
-function showNote(title, text, retry) {
+function showNote(title, text, retry, phrase) {
   status.textContent = '';
-  result.innerHTML = `<div class="note" role="alert"><h2>${esc(title)}</h2><p>${esc(text)}</p>${retry ? '<button class="btn second" type="button" id="retry">Try again</button>' : ''}</div>`;
+  result.innerHTML = `<div class="note" role="alert"><h2>${esc(title)}</h2><p>${esc(text)}</p>${retry ? '<button class="btn second" type="button" id="retry">Try again</button>' : ''}${phrase ? `<button class="btn second" type="button" id="find-it">Search every letter for “${esc(phrase)}”</button>` : ''}</div>`;
+  if (phrase) $('find-it').onclick = () => findPhrase(phrase);
   if (retry) $('retry').onclick = retry;
 }
 
 // Shows whatever the address bar says: the landing page, a company, or a company with one letter open.
 function route(find) {
-  const p = new URLSearchParams(location.search), q = (p.get('q') || '').trim(), acc = p.get('letter');
+  const p = new URLSearchParams(location.search), q = (p.get('q') || '').trim(), acc = p.get('letter'), phrase = (p.get('find') || '').trim();
+  if (phrase && !q) { closeReader(); return showFind(phrase, p.get('by') === 'co' ? 'co' : 'sec'); }
+  if (phrase && typeof find !== 'string') find = phrase;
   if (!q) {
-    run++; cur = null; closeReader(); setView('home'); setBusy(false); showTries();
+    run++; cur = null; closeReader(); setView('home'); setBusy(false); showTries(); showNew();
     result.innerHTML = ''; status.textContent = ''; input.value = ''; document.title = 'SEC comment letters · Prem Doshi';
     return;
   }
@@ -194,7 +235,7 @@ async function lookup(q, push = true) {
   } catch (e) {
     if (my !== run) return;
     setBusy(false);
-    if (e.kind === 'not_found') return showNote(`No company found for “${q}”`, 'Check the ticker, or try the company’s name. This covers companies that file with the SEC and have a current ticker or name on EDGAR.');
+    if (e.kind === 'not_found') return showNote(`No company found for “${q}”`, 'Check the ticker, or try the company’s name. This covers companies that file with the SEC and have a current ticker or name on EDGAR.', null, q);
     if (e.kind === 'sec_unavailable' || e.kind === 'network') return showNote('SEC isn’t answering right now', `${e.message} EDGAR is sometimes slow or down for maintenance. Try again in a minute.`, () => lookup(q, false));
     return showNote('Something went wrong', e.message, () => lookup(q, false));
   }
@@ -583,6 +624,7 @@ function tableHtml(rows) {
   const n = Math.max(...rows.map(r => r.length));
   return `<div class="tbl"><table>${rows.map(r => `<tr><td>${esc(r[0])}</td>${'<td></td>'.repeat(n - r.length)}${r.slice(1).map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
 }
+const blockHtml = b => b.kind === 'table' ? tableHtml(b.rows) : b.kind === 'grid' ? gridHtml(b.rows) : b.kind === 'lines' ? `<p class="lines">${b.lines.map(esc).join('<br>')}</p>` : `<p class="${b.kind}">${esc(b.text)}</p>`;
 // A table from the letter, with its columns where the letter had them.
 function gridHtml(rows) {
   const cell = ([text, w, h]) => `<td${w > 1 ? ` colspan="${+w}"` : ''}${h > 1 ? ` rowspan="${+h}"` : ''}${text.length > 32 ? ' class="wrap"' : ''}>${esc(text)}</td>`;
@@ -618,11 +660,12 @@ async function openReader(acc, find = '') {
     const blocks = layoutLetter(text, L.form === 'CORRESP', asked);
     const hasAsked = blocks.some(b => b.kind === 'asked');
     rBody.innerHTML = (hasAsked ? '<div class="legend mono quiet">Red line: the SEC’s question, quoted back</div>' : '')
-      + `<article class="sheet">${blocks.map(b => b.kind === 'table' ? tableHtml(b.rows) : b.kind === 'grid' ? gridHtml(b.rows) : b.kind === 'lines' ? `<p class="lines">${b.lines.map(esc).join('<br>')}</p>` : `<p class="${b.kind}">${esc(b.text)}</p>`).join('')}${L.cut ? `<p class="folio">This letter is very long. The rest is in the <a href="${url}" target="_blank" rel="noopener">original on sec.gov</a>.</p>` : ''}</article>${foot}`;
+      + `<article class="sheet">${blocks.map(blockHtml).join('')}${L.cut ? `<p class="folio">This letter is very long. The rest is in the <a href="${url}" target="_blank" rel="noopener">original on sec.gov</a>.</p>` : ''}</article>${foot}`;
     readerNav();
   };
   paint('');
   if (rFind) underline(rFind);
+  if (L.form === 'UPLOAD') return addAnswers(L, text, cik, my);
   // For a reply, get the letter it answers, to mark which paragraphs are the SEC's words.
   if (L.form === 'CORRESP') {
     while (my === rRun && !threadOf(acc) && go.disabled) await pause(150);
@@ -634,16 +677,146 @@ async function openReader(acc, find = '') {
     if (rFind) underline(rFind); else rBody.scrollTop = y;
   }
 }
-// Finds a phrase in the open letter, puts the red pen under it and brings it into view.
+// Under each question in an SEC letter, what the company said about it, folded until asked for.
+async function addAnswers(L, text, cik, my) {
+  while (my === rRun && go.disabled) await pause(150);   // the review isn't complete until every letter is in
+  const list = threadList(), i = list.findIndex(x => x.acc === L.acc), next = [];
+  for (const x of list.slice(i + 1)) { if (x.form !== 'CORRESP' || next.length > 3) break; next.push(x); }
+  if (my !== rRun || i < 0 || !next.length) return;
+  const replies = [];
+  for (const x of next) { try { replies.push({L: x, text: await fullText(x, cik)}); } catch (e) {} if (my !== rRun) return; }
+  const found = pairAnswers(layoutLetter(text, false, ''), replies.filter(r => r.text)), sheet = rBody.querySelector('.sheet'), els = [...sheet.children];
+  if (!found.length) return;
+  const co = short(cur.data.name);
+  for (const a of found) els[a.at].insertAdjacentHTML('afterend', `<details class="ans"><summary><span>${esc(co)}’s answer</span><span class="mono quiet">${after(days(L.date, a.L.date))}</span>${icon('down')}</summary><div>${a.blocks.map(blockHtml).join('')}</div></details>`);
+  sheet.insertAdjacentHTML('beforebegin', `<div class="legend ans-bar"><span class="mono quiet">${plural(found.length, 'answer')} matched to the questions</span><button type="button" class="link">Open all</button></div>`);
+  const all = rBody.querySelector('.ans-bar button');
+  all.onclick = () => { const open = all.textContent === 'Open all'; sheet.querySelectorAll('.ans').forEach(d => { d.open = open; }); all.textContent = open ? 'Close all' : 'Open all'; };
+}
+// Finds a phrase in the open letter, puts the red pen under every mention and brings the first into view.
 function underline(phrase) {
-  const flat = s => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
-  const want = flat(phrase);
-  for (const p of rBody.querySelectorAll('.sheet p')) {
-    const node = [...p.childNodes].find(n => n.nodeType === 3 && flat(n.data).includes(want)); if (!node) continue;
-    const at = flat(node.data).indexOf(want), r = document.createRange(), m = document.createElement('span');
-    m.className = 'pen found'; r.setStart(node, at); r.setEnd(node, at + want.length); r.surroundContents(m);
-    m.scrollIntoView({block: 'center'}); return;
+  for (const loose of [false, true]) {
+    const re = phraseRe(phrase, loose); if (!re) return;
+    const walk = document.createTreeWalker(rBody.querySelector('.sheet'), NodeFilter.SHOW_TEXT), nodes = [];
+    while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('.ans')) nodes.push(walk.currentNode);
+    let first = null;
+    for (const node of nodes) {
+      const html = []; let at = 0;
+      for (const m of node.data.matchAll(re)) { html.push(document.createTextNode(node.data.slice(at, m.index))); const x = document.createElement('span'); x.className = 'pen found'; x.textContent = m[0]; html.push(x); at = m.index + m[0].length; first ||= x; }
+      if (html.length) { html.push(document.createTextNode(node.data.slice(at))); node.replaceWith(...html); }
+    }
+    // Start at the first mention in the letter itself rather than in the address.
+    if (first) { (rBody.querySelector('.sheet > p:not(.lines) .found') || first).scrollIntoView({block: 'center'}); return; }
   }
+}
+
+/* ---------------- a phrase, across every company ---------------- */
+function findHref(phrase, by) { return `/sec/?find=${encodeURIComponent(phrase)}${by === 'co' ? '&by=co' : ''}`; }
+function findPhrase(phrase, by) {
+  phrase = phrase.trim(); if (!phrase) return;
+  history.pushState({}, '', findHref(phrase, by)); scrollTo(0, 0); route();
+}
+const FILES_MAX = 2000;      // past this, read only the closest matches
+const PER_SHOW = 10;
+const finds = new Map();     // searches already done in this visit, so Back returns to them as they were
+let findOn = null;
+
+async function showFind(phrase, by) {
+  const my = ++run, key = by + phrase.toLowerCase();
+  cur = null; setView('company'); setBusy(false); input.value = phrase;
+  document.title = `“${phrase}” in SEC comment letters`;
+  let f = finds.get(key);
+  const back = !!f;
+  if (!f) f = { phrase, by, letters: new Map(), total: 0, big: false, partial: false, done: false, year: '', shown: PER_SHOW, y: 0, text: new Map() };
+  findOn = f;
+  const tab = (id, label) => `<button type="button" data-by="${id}" aria-pressed="${by === id}">${label}</button>`;
+  result.innerHTML = `<section class="company"><h1>“${esc(phrase)}”</h1><div class="topics by" role="group" aria-label="Who wrote it">${tab('sec', 'In the SEC’s letters')}${tab('co', 'In company replies')}</div></section>
+    ${progressHtml()}<div id="years"></div><ol class="hits" id="hits">${skHit.repeat(3)}</ol><div class="more" id="more"></div>`;
+  result.querySelector('.by').onclick = e => { const b = e.target.closest('[data-by]'); if (b && b.dataset.by !== by) findPhrase(phrase, b.dataset.by); };
+  if (!f.done) {
+    finds.set(key, f);
+    showProgress('Searching every letter on EDGAR…', 0.05); status.textContent = `Searching every letter for ${phrase}`;
+    const page = async from => { for (let t = 0; ; t++) { try { return await api(`/api/sec/search?q=${encodeURIComponent(phrase)}&by=${by}&from=${from}`); } catch (e) { if (t || my !== run) throw e; await pause(1200); } } };
+    const add = r => { for (const L of r.letters) if (!f.letters.has(L.acc)) f.letters.set(L.acc, L); };
+    try {
+      const first = await page(0); if (my !== run) return void finds.delete(key);
+      f.total = first.total; f.big = f.total > FILES_MAX; add(first);
+      const froms = []; for (let i = 100; i < Math.min(f.total, f.big ? 200 : 1e9); i += 100) froms.push(i);
+      let done = 1; const inPool = pool(3);
+      const tick = () => { if (my !== run) return; showProgress(`Reading the list… ${plural(f.letters.size, 'letter')} so far`, done / (froms.length + 1)); if (!f.big) drawYears(f); };
+      tick();
+      await Promise.all(froms.map(n => inPool(async () => { if (my !== run) return; try { add(await page(n)); } catch (e) { f.partial = true; } done++; tick(); })));
+    } catch (e) {
+      finds.delete(key); if (my !== run) return;
+      return showNote('SEC’s search isn’t answering right now', `${e.message} It often works a moment later.`, () => showFind(phrase, by));
+    }
+    if (my !== run) return void finds.delete(key);
+    f.done = true; if (f.partial) finds.delete(key);
+  }
+  const all = f.list = [...f.letters.values()]; if (!f.big) all.sort((a, b) => b.date.localeCompare(a.date));
+  const p = $('progress'); p.classList.remove('on');
+  const other = by === 'sec' ? 'company replies' : 'the SEC’s letters';
+  if (!all.length) {
+    p.innerHTML = ''; status.textContent = 'No letters found'; $('hits').innerHTML = '';
+    $('hits').insertAdjacentHTML('beforebegin', `<div class="note"><h2>No letters say that</h2><p>${by === 'sec' ? 'No SEC letter' : 'No company reply'} on EDGAR has those exact words together. Try fewer words, or look in ${other}.</p></div>`);
+    return;
+  }
+  const cos = new Set(all.map(L => L.cik)).size, ys = all.map(L => L.date.slice(0, 4)).sort(), y0 = ys[0], y1 = ys[ys.length - 1];
+  p.innerHTML = `<p class="summary">${f.big ? `At least <b>${Math.floor(f.total / 2).toLocaleString('en-US')} letters</b> say this. These are the closest matches; add a word to narrow it down.`
+    : `<b>${plural(all.length, 'letter')}</b> ${by === 'sec' ? 'to' : 'from'} <b>${plural(cos, 'company', 'companies')}</b>, ${y0 === y1 ? y0 : `${y0} to ${y1}`}.${f.partial ? ' SEC’s search dropped part of the list, so there may be more.' : ''}`}</p>`;
+  status.textContent = `Done. ${plural(all.length, 'letter')}`;
+  if (!f.big) drawYears(f);
+  drawHits(f);
+  if (back) scrollTo(0, f.y);
+}
+const skHit = '<li class="hit" aria-hidden="true"><span class="sk" style="width:180px"></span><span class="sk"></span><span class="sk" style="width:70%"></span></li>';
+const hitsOf = f => f.year ? f.list.filter(L => L.date.startsWith(f.year)) : f.list;
+
+// How many letters each year. Press a year to see only its letters.
+function drawYears(f) {
+  const n = {}; for (const L of f.letters.values()) { const y = L.date.slice(0, 4); n[y] = (n[y] || 0) + 1; }
+  const ys = Object.keys(n).map(Number); if (ys.length < 2) return void ($('years').innerHTML = '');
+  const a = Math.min(...ys), b = Math.max(...ys), top = Math.max(...Object.values(n)), cols = b - a + 1;
+  const box = $('years');
+  if (box.dataset.span !== `${a}-${b}`) {
+    box.dataset.span = `${a}-${b}`;
+    box.innerHTML = `<div class="years ${f.by}${cols > 12 ? ' many' : ''}" role="group" aria-label="Letters by year">${Array.from({length: cols}, (_, i) => `<button type="button" data-y="${a + i}"><span class="n mono"></span><span class="col-b"><i></i></span><span class="y mono">${a + i}</span></button>`).join('')}</div>`;
+    box.onclick = e => { const x = e.target.closest('[data-y]'); if (!x || x.disabled || !f.done) return; f.year = f.year === x.dataset.y ? '' : x.dataset.y; f.shown = PER_SHOW; drawYears(f); drawHits(f); };
+  }
+  box.firstElementChild.classList.toggle('dim', !!f.year);
+  for (const x of box.querySelectorAll('[data-y]')) {
+    const c = n[x.dataset.y] || 0;
+    x.querySelector('.n').textContent = c || ''; x.querySelector('i').style.transform = `scaleY(${c ? Math.max(0.02, c / top) : 0})`;
+    x.disabled = !c; x.setAttribute('aria-pressed', f.year === x.dataset.y); x.setAttribute('aria-label', `${x.dataset.y}, ${plural(c, 'letter')}`);
+  }
+}
+
+const quotePool = pool(3);
+function drawHits(f) {
+  const list = hitsOf(f), rows = list.slice(0, f.shown);
+  $('hits').innerHTML = rows.map(L => `<li class="hit"><a href="?q=${L.cik}&letter=${L.acc}&find=${encodeURIComponent(f.phrase)}" data-hit="${L.acc}"><span class="who"><b>${esc(pretty(L.name))}</b></span><span class="mono quiet">${fmtDate(L.date)}</span><span class="say" data-say="${L.acc}"></span></a></li>`).join('');
+  $('hits').onclick = e => {
+    const a = e.target.closest('[data-hit]'); if (!a || !plainClick(e)) return;
+    e.preventDefault(); f.y = scrollY; history.pushState({}, '', a.getAttribute('href')); route(f.phrase); rPushed = true;
+  };
+  $('more').innerHTML = list.length > f.shown ? `<button class="btn second" type="button">Show more</button><span class="mono quiet">${f.shown} of ${list.length}</span>` : '';
+  const b = $('more').querySelector('button'); if (b) b.onclick = () => { f.shown += PER_SHOW; drawHits(f); };
+  for (const L of rows) {
+    if (f.text.has(L.acc)) { say(f, L); continue; }
+    say(f, L);
+    quotePool(async () => {
+      if (findOn !== f || cur || f.text.has(L.acc)) return;
+      let got = ''; try { const x = {acc: L.acc}; got = around(await fullText(x, L.cik), f.phrase); } catch (e) { return void say(f, L, 'SEC didn’t answer, so there’s no preview. Open the letter to try again.'); }
+      f.text.set(L.acc, got); say(f, L);
+    });
+  }
+}
+function say(f, L, problem) {
+  const el = document.querySelector(`[data-say="${L.acc}"]`); if (!el) return;
+  if (problem) { el.textContent = problem; el.classList.add('quiet'); return; }
+  if (!f.text.has(L.acc)) { el.innerHTML = '<span class="sk"></span><span class="sk" style="width:64%"></span>'; return; }
+  const t = f.text.get(L.acc);
+  if (t) el.innerHTML = `${esc(t[0])}<span class="pen">${esc(t[1])}</span>${esc(t[2])}`; else { el.textContent = 'Open the letter to see where it comes up.'; el.classList.add('quiet'); }
 }
 
 showExchange(true); showTries(); route();
