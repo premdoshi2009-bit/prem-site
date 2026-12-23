@@ -316,7 +316,7 @@ function readCookie(request, name) {
   return null;
 }
 
-const jsonHeaders = () => new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+const jsonHeaders = () => new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
 
 function json(obj, status = 200, cookies = []) {
   const headers = jsonHeaders();

@@ -1,5 +1,5 @@
 """Write text in the handwriting stored in assets/hand.json."""
-import re,math,random,os,json,argparse,numpy as np
+import re,math,random,os,json,argparse,unicodedata,numpy as np
 try: import cairocffi as cairo
 except (ImportError,OSError):
     try: import cairo # pycairo draws the same page
@@ -74,6 +74,16 @@ def outline(P,w):
         A.append((q[0]+nx,q[1]+ny));B.insert(0,(q[0]-nx,q[1]-ny))
     o=np.array(A+B,float);n=np.roll(o,-1,0) # same direction as the letters, so overlaps stay filled
     return o if (o[:,0]*n[:,1]-n[:,0]*o[:,1]).sum()>=0 else o[::-1]
+# accented letters: the person's own letter plus a small mark in their pen
+MARKS=@MARKS@
+ACC={'¿':('?','turn'),'¡':('!','turn'),'ø':('o','/'),'Ø':('O','/'),'ł':('l','/'),'Ł':('L','/'),'đ':('d','-'),'Đ':('D','-'),'ı':('i','')}
+for _c in [*range(0xC0,0x180),*range(0x218,0x21C)]:
+    _n=unicodedata.normalize('NFD',chr(_c))
+    if len(_n)==2 and _n[0].isalpha() and _n[0].isascii() and _n[1] in MARKS: ACC[chr(_c)]=(_n[0],_n[1])
+base=lambda c: ACC[c][0] if c in ACC else c
+has=lambda c: c in HW or base(c) in HW
+LET='A-Za-zÀ-ÖØ-öø-ſȘ-ț'
+WORD=re.compile(f'[{LET}]+$')
 BAND=np.arange(-520,1060,20)
 def prof(cs):
     L=np.full(len(BAND),1e4);R=np.full(len(BAND),-1e4)
@@ -130,6 +140,26 @@ class Writer:
         if not t or not(len(k)==1 and k.isalpha() and k.isascii()): return cs
         y=np.vstack(cs)[:,1];f=(XH/(y.max()-y.min()))**t if k in 'acemnorsuvwxz' else 1
         return [(p-[0,0 if k in 'gjpqy' else y.min()*t])*f for p in cs]
+    def shape(s,k):
+        if k in HW and k in ACC: return s.pick(k)
+        b=base(k);cs=s.tidy(b,s.pick(b));return cs if b==k else s.accent(k,cs)
+    def accent(s,k,cs):
+        """puts the mark on: above or below the letter, or through it"""
+        b,m=ACC[k];pen=PEN*.92;j=s.r.gauss(0,7);P=np.vstack(cs);(x0,y0),(x1,y1)=P.min(0),P.max(0)
+        def at(L,x,y):
+            return [outline([(p[0]+x,p[1]+y) for p in l],pen) if len(l)>1 else np.array([(l[0][0]+x+pen*.62*math.cos(i*.5236),l[0][1]+y+pen*.58*math.sin(i*.5236)) for i in range(12)]) for l in L]
+        if m=='turn': return [np.c_[x0+x1-p[:,0],y0+XH*1.12-p[:,1]] for p in cs]
+        if m=='/':
+            y=(y0+y1)/2;x=x0+40 if k=='Ł' else (x0+x1)/2
+            return cs+at([[(-85,-30),(85,45)] if b in 'lL' else [(x0-x-25,y0-y-35),(x1-x+25,y1-y+35)]],x,y)
+        if m=='-': return cs+at([[(-90,0),(90,8)]],x1-45 if k=='đ' else x0+35,y1*.8 if k=='đ' else (y0+y1)/2)
+        under=m in ('\u0326','\u0327','\u0328')
+        if b in 'ij' and len(cs)>1 and not under:
+            low=[p for p in cs if p[:,1].min()<=XH*.95]
+            if low: cs=low;P=np.vstack(cs);y0,y1=P[:,1].min(),P[:,1].max()
+        if not m: return cs
+        h=y1-y0;n=P[P[:,1]<y0+h*.3 if under else P[:,1]>y1-h*.3][:,0];x=n.max()-45 if m=='\u0328' else (n.min()+n.max())/2
+        return cs+at(MARKS[m],x+j,y0 if under else y1+58+pen/2)
     def link(s,a,b,sc):
         """the quick stroke a rushed pen leaves between two letters"""
         if not a: return None
@@ -139,7 +169,7 @@ class Writer:
         if d<-30 or d>230 or abs(q[1]-p[1])>XH*.8: return None
         u,v=(p[0]-w*.6,p[1]),(q[0]+w*.6,q[1]);return outline([u,((u[0]+v[0])/2,min(u[1],v[1])+abs(v[1]-u[1])*.25),v],w)
     def gap(s,a,b):
-        x,y=a[-1],b[0];g=s.m['gap']+s.r.gauss(0,s.m['gs']);ops='=≠≈+−×÷<>≤≥±→'
+        x,y=base(a[-1]),base(b[0]);g=s.m['gap']+s.r.gauss(0,s.m['gs']);ops='=≠≈+−×÷<>≤≥±→'
         if x=='·' or y=='·': return 95
         if x in ops or y in ops: return 125
         if x=='∫': return 100
@@ -224,11 +254,11 @@ class Writer:
             t=n[0]
             if t=='sp': space=170*sc;continue
             if t=='txt':
-                run=n[1];al=run.isalpha() and run.isascii()
+                run=n[1];al=bool(WORD.match(run))
                 seen=0
                 for k in (s.split(run) if al and not math else list(run)):
                     z=sc*(1+s.m['fade']*.25-s.m['fade']*seen/(len(run)-1)) if al and not math and len(run)>2 else sc;seen+=len(k)
-                    cs=s.warp(s.tidy(k,s.pick(k)),z,.55 if len(k)>2 else 1 if al and not math else .65)
+                    cs=s.warp(s.shape(k),z,.55 if len(k)>2 else 1 if al and not math else .65)
                     dy=r.gauss(0,s.m['bounce']*.55)*cal*sc*(1 if al else .4)+bob*(1 if al else .4)+(50*sc if k=='°' else 0)
                     put([p+[0,dy] for p in cs],k,join=al and not math)
             elif t=='frac': put(s.frac(n[1],n[2],sc),'#')
@@ -250,7 +280,7 @@ class Writer:
     def word(s,w):
         t=tokens(w);return s.row(t,1+s.r.gauss(0,s.m['size']))+(any(n[0] in ('frac','root','big') or (n[0]=='txt' and '∫' in n[1]) for n in t),)
 def is_math(nodes): return any(n[0]!='txt' or re.search(r'[0-9=≠≈+−×·÷<>≤≥±√∫πθωαμΔΣ^/\[(]',n[1]) for n in nodes) or (len(nodes)==1 and len(nodes[0][1])==1)
-SUB={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','*':'×','⋅':'·','∙':'·','\u00a0':' ','µ':'μ','∆':'Δ','∑':'Σ'}
+SUB={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','*':'×','⋅':'·','∙':'·','\u00a0':' ','µ':'μ','∆':'Δ','∑':'Σ','…':'...','•':'·','′':"'",'²':'^2','³':'^3','½':'{1}/{2}','¼':'{1}/{4}','¾':'{3}/{4}','ß':'ss','æ':'ae','œ':'oe','Æ':'Ae','Œ':'Oe'}
 PAIR={'(':')','[':']','{':'}'}
 def close(w,i):
     """index of the bracket matching w[i], or -1"""
@@ -277,10 +307,10 @@ def auto(w):
     a,b=w[:cut[0]],w[cut[0]+1:];return '{'+strip(a)+'}/{'+strip(b)+'}'
 def tokens(w):
     """nodes: ('txt',run) ('scr',sup,sub) ('frac',num,den) ('root',inside) ('big',inside,bracket) ('sp',)"""
-    w=''.join(SUB.get(c,c) for c in w).replace('sqrt(','√(').replace('sqrt{','√{');out=[];i=0;buf=''
+    w=''.join(SUB.get(c,c) for c in unicodedata.normalize('NFC',w)).replace('sqrt(','√(').replace('sqrt{','√{');out=[];i=0;buf=''
     def flush():
         nonlocal buf
-        for m in re.findall(r'[A-Za-z]+|.',buf): out.append(('txt',m))
+        for m in re.findall(f'[{LET}]+|.',buf): out.append(('txt',m))
         buf=''
     while i<len(w):
         c=w[i]
@@ -331,7 +361,7 @@ def leaves(nodes):
                 if isinstance(e,list): yield from leaves(e)
 SPOT=re.compile(r'\s*@(page|at\s+(-?[\d.]+)%?[\s,]+(-?[\d.]+)%?((?:\s+(?:width|tilt|size)\s+-?[\d.]+%?)*))\s*$') # '@at 40 25 width 30 tilt 5 size 2'
 def missing(t):
-    return sorted({c for l in t.split('\n') if not SPOT.match(l) for w in words(l) for c in leaves(tokens(w)) if c not in SHEET and c not in HW})
+    return sorted({c for l in t.split('\n') if not SPOT.match(l) for w in words(l) for c in leaves(tokens(w)) if not has(c)})
 PAPERS={ # page size, line pitch, first baseline, left, right margin (points), default lowercase height (mm)
  'lined':(612,792,20.126,90.71,87.87,25.5,2.75),'grid':(612,792,20.126,90.71,56.69,25.5,2.75),'blank':(612,792,20.126,90.71,56.69,25.5,2.75),
  'notebook':(455.04,588.45,16.0,47.6,14.2,20,2.0)}

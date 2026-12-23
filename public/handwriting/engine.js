@@ -37,15 +37,23 @@ function outline(P, w) { // a pen stroke along a polyline, used only when a pers
   Q.forEach((p, i) => { const u = Q[Math.max(0, i - 1)], v = Q[Math.min(Q.length - 1, i + 1)], l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, nx = -(v[1] - u[1]) / l * w / 2, ny = (v[0] - u[0]) / l * w / 2; a.push([p[0] + nx, p[1] + ny]); b.unshift([p[0] - nx, p[1] - ny]); });
   const o = a.concat(b); return area(o) < 0 ? o.reverse() : o; }
 
+// ---- accented letters: the person's own letter plus a small mark in their pen, so nobody has to draw them ----
+// strokes for each mark, centred on x = 0 and resting on y = 0; a single point is a dot
+const MARKS = { '\u0300': [[[-48, 105], [38, 0]]], '\u0301': [[[-38, 0], [48, 105]]], '\u0302': [[[-78, 0], [0, 90], [78, 0]]], '\u0303': [[[-100, 15], [-50, 62], [0, 38], [50, 12], [100, 60]]], '\u0304': [[[-85, 20], [85, 28]]], '\u0306': [[[-75, 75], [-35, 12], [35, 12], [75, 75]]], '\u0307': [[[0, 30]]], '\u0308': [[[-66, 30]], [[66, 36]]], '\u030a': [[[0, 0], [42, 16], [54, 52], [34, 90], [0, 102], [-36, 88], [-52, 50], [-38, 14], [4, 0]]], '\u030b': [[[-80, 0], [-20, 105]], [[20, 0], [80, 105]]], '\u030c': [[[-78, 90], [0, 0], [78, 90]]],
+  '\u0326': [[[0, 10], [18, -45], [-5, -105], [-50, -95]]], '\u0327': [[[0, 10], [18, -45], [-5, -105], [-50, -95]]], '\u0328': [[[10, 10], [-25, -50], [0, -105], [45, -95]]] };
+const ACC = { '¿': ['?', 'turn'], '¡': ['!', 'turn'], 'ø': ['o', '/'], 'Ø': ['O', '/'], 'ł': ['l', '/'], 'Ł': ['L', '/'], 'đ': ['d', '-'], 'Đ': ['D', '-'], 'ı': ['i', ''] }; // letter -> the letter it's made from, and its mark
+for (let c = 0xC0; c < 0x21C; c++) { const k = String.fromCharCode(c), d = k.normalize('NFD'); if ((c < 0x180 || c > 0x217) && d.length === 2 && /[A-Za-z]/.test(d[0]) && MARKS[d[1]]) ACC[k] = [d[0], d[1]]; }
+const base = c => ACC[c] ? ACC[c][0] : c, has = (g, c) => !!(g[c] || (ACC[c] && g[ACC[c][0]]));
+
 // ---- reading the typed text ----
-const SUB = { '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '*': '×', '⋅': '·', '∙': '·', '\u00a0': ' ', 'µ': 'μ', '∆': 'Δ', '∑': 'Σ', '\t': ' ' }, PAIR = { '(': ')', '[': ']', '{': '}' };
+const SUB = { '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '*': '×', '⋅': '·', '∙': '·', '\u00a0': ' ', 'µ': 'μ', '∆': 'Δ', '∑': 'Σ', '\t': ' ', '…': '...', '•': '·', '′': "'", '²': '^2', '³': '^3', '½': '{1}/{2}', '¼': '{1}/{4}', '¾': '{3}/{4}', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'Æ': 'Ae', 'Œ': 'Oe' }, PAIR = { '(': ')', '[': ']', '{': '}' }, LET = 'A-Za-zÀ-ÖØ-öø-ſȘ-ț', RUN = new RegExp(`[${LET}]+|[^]`, 'gu'), WORD = new RegExp(`^[${LET}]+$`);
 function close(w, i) { let d = 0; for (let j = i; j < w.length; j++) { if (PAIR[w[j]]) d++; else if (')]}'.includes(w[j]) && --d === 0) return j; } return -1; }
 function strip(w) { w = w.trim(); while ('({'.includes(w[0] || ' ') && close(w, 0) === w.length - 1) w = w.slice(1, -1).trim(); return w; }
 function stack(w) { w = strip(w); let d = 0; const cut = []; for (let i = 0; i < w.length; i++) { const c = w[i]; if (PAIR[c]) d++; else if (')]}'.includes(c)) d--; else if (!d && c === '/') cut.push(i); else if (!d && '+−='.includes(c)) return w; }
   if (cut.length !== 1 || (w[cut[0] - 1] === '}' && w[cut[0] + 1] === '{')) return w; return '{' + strip(w.slice(0, cut[0])) + '}/{' + strip(w.slice(cut[0] + 1)) + '}'; }
 function tokens(s) {
-  const w = [...s].map(c => SUB[c] || c).join('').replace(/sqrt\(/g, '√(').replace(/sqrt\{/g, '√{'), out = []; let i = 0, buf = '';
-  const flush = () => { for (const m of buf.match(/[A-Za-z]+|[^]/gu) || []) out.push(['txt', m]); buf = ''; };
+  const w = [...s.normalize('NFC')].map(c => SUB[c] || c).join('').replace(/sqrt\(/g, '√(').replace(/sqrt\{/g, '√{'), out = []; let i = 0, buf = '';
+  const flush = () => { for (const m of buf.match(RUN) || []) out.push(['txt', m]); buf = ''; };
   while (i < w.length) { const c = w[i];
     if (/\s/.test(c)) { flush(); out.push(['sp']); i++; continue; }
     if ((c === '^' || c === '_') && i + 1 < w.length) { flush(); let t; const j = w[i + 1] === '{' ? close(w, i + 1) : -1; if (j > 0) { t = w.slice(i + 2, j); i = j + 1; } else { t = w[i + 1]; i += 2; } if ((t === '−' || t === '-') && i < w.length) t += w[i++];
@@ -60,8 +68,8 @@ function words(line) { const out = [], keep = []; let cur = ''; for (let i = 0; 
     if (/\s/.test(c) && !keep.some(Boolean)) { if (cur) out.push(cur); cur = ''; } else cur += c; } if (cur) out.push(cur); return out; }
 const isMath = N => N.some(n => n[0] !== 'txt' || /[0-9=≠≈+−×·÷<>≤≥±√∫πθωαμΔΣ^/\[(]/.test(n[1])) || (N.length === 1 && N[0][1].length === 1);
 function leaves(N, f) { for (const n of N) if (n[0] === 'txt') [...n[1]].forEach(f); else for (const e of n.slice(1)) if (Array.isArray(e)) leaves(e, f); }
-function missing(text, bank) { const s = new Set(); for (const l of text.split('\n')) for (const w of words(l)) leaves(tokens(w), c => { if (!bank.g[c]) s.add(c); }); return [...s]; }
-function prune(N, g) { return N.map(n => n[0] === 'txt' ? (/^[A-Za-z]+$/.test(n[1]) ? ['txt', [...n[1]].filter(c => g[c]).join('')] : (g[n[1]] ? n : ['txt', ''])) : n[0] === 'sp' ? n : [n[0], ...n.slice(1).map(e => Array.isArray(e) ? prune(e, g) : e)]).filter(n => n[0] !== 'txt' || n[1]).filter(n => n[0] === 'sp' || n[0] === 'txt' || (n[0] === 'frac' ? n[1].length && n[2].length : n[0] === 'scr' ? (n[1] || []).length || (n[2] || []).length : n[1].length)); }
+function missing(text, bank) { const s = new Set(); for (const l of text.split('\n')) for (const w of words(l)) leaves(tokens(w), c => { if (!has(bank.g, c)) s.add(c); }); return [...s]; }
+function prune(N, g) { return N.map(n => n[0] === 'txt' ? (WORD.test(n[1]) ? ['txt', [...n[1]].filter(c => has(g, c)).join('')] : (has(g, n[1]) ? n : ['txt', ''])) : n[0] === 'sp' ? n : [n[0], ...n.slice(1).map(e => Array.isArray(e) ? prune(e, g) : e)]).filter(n => n[0] !== 'txt' || n[1]).filter(n => n[0] === 'sp' || n[0] === 'txt' || (n[0] === 'frac' ? n[1].length && n[2].length : n[0] === 'scr' ? (n[1] || []).length || (n[2] || []).length : n[1].length)); }
 
 class Writer {
   constructor(bank, mode, seed) { this.b = bank; this.m = MODES[mode]; this.mode = mode; this.s = (seed + { neat: 101, normal: 7919, sloppy: 104729 }[mode]) >>> 0; this.recent = {}; }
@@ -82,9 +90,18 @@ class Writer {
   warp(cs, sc, damp) { const w = this.m.wob * damp, g = s => this.gauss(0, s), a = g(1.5 * w) * Math.PI / 180, sh = g(.04 * w) + this.m.lean, sx = sc * this.m.squash * (1 + g(.05 * w)), sy = sc * (this.m.flat || 1) * (1 + g(.045 * w)), p1 = this.rnd() * 6, p2 = this.rnd() * 6, k1 = g(8 * w), k2 = g(8 * w), ca = Math.cos(a), sa = Math.sin(a);
     const o = map(cs, (X, Y) => { const x = X + sh * Y + k1 * Math.sin(Y / 165 + p1), y = Y + k2 * Math.sin(X / 200 + p2); return [(x * ca - y * sa) * sx, (x * sa + y * ca) * sy]; }); return mv(o, -box(o).x0, 0); }
   tidy(k, cs) { const t = this.m.tidy; if (!t || !/^[A-Za-z]$/.test(k)) return cs; const b = box(cs), flat = !/[gjpqy]/.test(k), f = /[acemnorsuvwxz]/.test(k) ? Math.pow(XH / (b.y1 - b.y0), t) : 1; return map(cs, (x, y) => [x * f, (flat ? y - b.y0 * t : y) * f]); }
+  shape(k) { const b = base(k); if (b !== k && this.b.g[k]) return this.pick(k); const cs = this.tidy(b, this.pick(b)); return b === k ? cs : this.accent(k, cs); }
+  accent(k, cs) { // puts the mark on: above or below the letter, or through it
+    const m = ACC[k][1], pen = (this.b.pen || 62) * .92, j = this.gauss(0, 7); let q = box(cs); const at = (P, x, y) => P.map(l => l.length > 1 ? outline(l.map(p => [p[0] + x, p[1] + y]), pen) : Array.from({ length: 12 }, (_, i) => [l[0][0] + x + pen * .62 * Math.cos(i * .5236), l[0][1] + y + pen * .58 * Math.sin(i * .5236)]));
+    if (m === 'turn') return map(cs, (x, y) => [q.x0 + q.x1 - x, q.y0 + XH * 1.12 - y]);
+    if (m === '/') { const l = 'lL'.includes(ACC[k][0]), y = (q.y0 + q.y1) / 2, x = l && k === 'Ł' ? q.x0 + 40 : (q.x0 + q.x1) / 2; return cs.concat(at([l ? [[-85, -30], [85, 45]] : [[q.x0 - x - 25, q.y0 - y - 35], [q.x1 - x + 25, q.y1 - y + 35]]], x, y)); }
+    if (m === '-') return cs.concat(at([[[-90, 0], [90, 8]]], k === 'đ' ? q.x1 - 45 : q.x0 + 35, k === 'đ' ? q.y1 * .8 : (q.y0 + q.y1) / 2));
+    if (/[ij]/.test(ACC[k][0]) && cs.length > 1 && !'\u0326\u0327\u0328'.includes(m || '#')) { const low = cs.filter(c => box([c]).y0 <= XH * .95); if (low.length) { cs = low; q = box(cs); } } if (!m) return cs;
+    const under = '\u0326\u0327\u0328'.includes(m), h = q.y1 - q.y0, near = pts(cs).filter(p => under ? p[1] < q.y0 + h * .3 : p[1] > q.y1 - h * .3).map(p => p[0]), x = m === '\u0328' ? Math.max(...near) - 45 : (Math.min(...near) + Math.max(...near)) / 2;
+    return cs.concat(at(MARKS[m], x + j, under ? q.y0 : q.y1 + 58 + pen / 2)); }
   link(a, b, sc) { // the quick stroke a rushed pen leaves between two letters
     if (!a) return null; let p = null, q = null; for (const v of pts(a)) if (v[1] < XH * .55 * sc && v[1] > -XH * .12 && (!p || v[0] > p[0])) p = v; for (const v of pts(b)) if (v[1] < XH * .95 * sc && v[1] > XH * .1 * sc && (!q || v[0] < q[0])) q = v; if (!p || !q) return null; const w = (this.b.pen || 62) * .62, d = q[0] - p[0]; if (d < -30 || d > 230 || Math.abs(q[1] - p[1]) > XH * .8) return null; const s = [p[0] - w * .6, p[1]], e = [q[0] + w * .6, q[1]]; return outline([s, [(s[0] + e[0]) / 2, Math.min(s[1], e[1]) + (Math.abs(e[1] - s[1])) * .25], e], w); }
-  gap(a, b) { const x = a[a.length - 1], y = b[0], g = this.m.gap + this.gauss(0, this.m.gs); if (x === '·' || y === '·') return 95;
+  gap(a, b) { const x = base(a[a.length - 1]), y = base(b[0]), g = this.m.gap + this.gauss(0, this.m.gs); if (x === '·' || y === '·') return 95;
     if (OPS.includes(x) || OPS.includes(y)) return 125; if (x === '∫') return 100; if ('([√'.includes(x) || ')]!?'.includes(y)) return 75; if (x === '/' || y === '/' || y === '°') return 88; if (',;'.includes(y)) return 62;
     if (/\d/.test(x + y)) return Math.max(g, 62); if (/[A-Z]/.test(x)) return Math.max(g, 50); if ('il1'.includes(x) || 'il1'.includes(y)) return g + 26; if ('rtf'.includes(x) || 'tf'.includes(y)) return g - 14; return g; }
   frac(n, d, sc) { const k = sc > .8 ? .86 * sc : .9 * sc, [N, nw] = this.row(n, k, true), [D, dw] = this.row(d, k, true), w = Math.max(nw, dw) + this.uni(70, 130) * sc, ax = AXIS * (sc > .8 ? 1 : .8), sl = Math.max(-.01, Math.min(this.gauss(.05, .03), 80 / w));
@@ -107,7 +124,7 @@ class Writer {
       space = 0; for (const c of cs) out.push(c.map(p => [p[0] + x, p[1] + tilt * x])); pv = [k, R, W]; tail = join ? mv(cs, x, tilt * x) : null; end = Math.max(end, x + W); };
     for (const n of N) { const t = n[0];
       if (t === 'sp') space = 170 * sc;
-      else if (t === 'txt') { const run = n[1], al = /^[A-Za-z]+$/.test(run); const ks = al && !math ? this.split(run) : [...run]; let seen = 0; for (const k of ks) { const z = sc * (al && !math && run.length > 2 ? 1 + m.fade * .25 - m.fade * seen / (run.length - 1) : 1); seen += k.length; const cs = this.warp(this.tidy(k, this.pick(k)), z, k.length > 2 ? .55 : al && !math ? 1 : .65); put(mv(cs, 0, (this.gauss(0, m.bounce * .55) * cal * sc + bob) * (al ? 1 : .4) + (k === '°' ? 50 * sc : 0)), k, al && !math); } }
+      else if (t === 'txt') { const run = n[1], al = WORD.test(run); const ks = al && !math ? this.split(run) : [...run]; let seen = 0; for (const k of ks) { const z = sc * (al && !math && run.length > 2 ? 1 + m.fade * .25 - m.fade * seen / (run.length - 1) : 1); seen += k.length; const cs = this.warp(this.shape(k), z, k.length > 2 ? .55 : al && !math ? 1 : .65); put(mv(cs, 0, (this.gauss(0, m.bounce * .55) * cal * sc + bob) * (al ? 1 : .4) + (k === '°' ? 50 * sc : 0)), k, al && !math); } }
       else if (t === 'frac') put(this.frac(n[1], n[2], sc), '#'); else if (t === 'root') put(this.root(n[1], sc), '#'); else if (t === 'big') put(this.paren(n[1], sc, n[2]), '#');
       else { const [pk, , pW] = pv || ['', 0, 0], k = sc > .7 ? .62 : .72, P = pts(out), last = pv ? P.filter(p => p[0] > x) : [[0, 0]]; let top = -1e9, bot = 1e9; for (const p of last) { top = Math.max(top, p[1]); bot = Math.min(bot, p[1]); } const ends = [end], big = pk === '#';
         for (const [e, up] of [[n[1], true], [n[2], false]]) { if (!e || !e.length) continue; let [cs] = this.row(e, sc * k, true); let dx, dy;
@@ -138,5 +155,5 @@ function rules(paper) { // [color, width, [x0,y0,x1,y1]...] and page color
 function inkOn(ctx, page, a, b, ink) { ctx.fillStyle = ink; ctx.beginPath(); for (const c of page.slice(a, b)) trace(c, (x, y) => ctx.moveTo(x, y), (...q) => ctx.bezierCurveTo(...q)); ctx.fill(); }
 function draw(ctx, page, paper, ink, k) { const [W, H] = PAPERS[paper], R = rules(paper); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.fillStyle = R.bg; ctx.fillRect(0, 0, W, H); for (const [c, w, a] of R.r) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); for (const l of a) { ctx.moveTo(l[0], l[1]); ctx.lineTo(l[2], l[3]); } ctx.stroke(); } ctx.fillStyle = ink; ctx.beginPath(); for (const c of page) trace(c, (x, y) => ctx.moveTo(x, y), (...a) => ctx.bezierCurveTo(...a)); ctx.fill(); }
 function pdfOps(page, paper, ink) { const [, H] = PAPERS[paper], R = rules(paper), f = n => +n.toFixed(2), rgb = h => [1, 3, 5].map(i => f(parseInt(h.slice(i, i + 2), 16) / 255)).join(' '), [W] = PAPERS[paper], o = [`${rgb(R.bg)} rg 0 0 ${W} ${H} re f`]; for (const [c, w, a] of R.r) { o.push(`${rgb(c)} RG ${w} w`); for (const l of a) o.push(`${f(l[0])} ${f(H - l[1])} m ${f(l[2])} ${f(H - l[3])} l`); o.push('S'); } o.push(rgb(ink) + ' rg'); for (const c of page) trace(c, (x, y) => o.push(`${f(x)} ${f(H - y)} m`), (a, b, d, e, g, h) => o.push(`${f(a)} ${f(H - b)} ${f(d)} ${f(H - e)} ${f(g)} ${f(H - h)} c`)); o.push('f'); return o.join('\n'); }
-G.Hand = { XH, MODES, PAPERS, Writer, layout, thick, area, draw, inkOn, pdfOps, trace, box, mv, map, pts, outline, missing, tokens, words };
+G.Hand = { XH, MODES, PAPERS, Writer, layout, thick, area, draw, inkOn, pdfOps, trace, box, mv, map, pts, outline, missing, tokens, words, has, base, ACC, MARKS, prof, clear };
 })(typeof window === 'undefined' ? globalThis : window);
