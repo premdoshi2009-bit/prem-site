@@ -31,7 +31,11 @@ a.btn{display:flex;align-items:center;justify-content:center;min-height:44px;pad
 #help{border:0;background:none;color:var(--soft);padding:8px 12px}#help:hover{color:var(--ink)}#nav .wide{pointer-events:none}@media(min-width:640px){#help{margin-right:-12px;flex:none}.top{column-gap:clamp(8px,2.2vw,24px)}#nav button,.cta button{white-space:nowrap}}@media(min-width:640px) and (max-width:719px){#title{width:142px;height:23px}}@media(min-width:640px) and (max-width:959px){#acctBtn:not([data-out]) #acctLab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#acctLab .long{display:none}}
 @media(max-width:859px){#nav .wide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media(max-width:639px){#nav{flex:1 1 auto}#help{order:3}.acct{order:4;margin-left:auto}#acctBtn:not([data-out]) #acctLab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#acctLab .long{display:none}#acctBtn{min-width:44px;justify-content:center;padding:8px;margin-right:-8px}}</style>
-<header class="top"><h1 class="vh">Handwriting maker</h1><canvas id="title" width="1032" height="168" aria-hidden="true"></canvas>
+<style>/* the way back to the main site: beside the title on a wide screen, on its own line above it otherwise */
+.home{display:flex;align-items:center;color:var(--soft);font-size:14px;line-height:20px;text-decoration:none;white-space:nowrap}.home:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:1159px){.wrap>.top{position:relative;padding-top:36px}.home{position:absolute;top:4px;height:32px}}@media(min-width:640px) and (max-width:1159px){.wrap>.top{min-height:100px}}
+@media(min-width:1160px){.home{align-self:center;min-height:32px;padding-right:24px;border-right:1px solid var(--line)}}</style>
+<header class="top"><a class="home" href="/" aria-label="Prem Doshi, back to the homepage">← Prem Doshi</a><h1 class="vh">Handwriting maker</h1><canvas id="title" width="1032" height="168" aria-hidden="true"></canvas>
 <nav id="nav" aria-label="Sections"><button data-v="write">Write</button><button data-v="add">Add<span class="wide"> handwriting</span></button><button data-v="letters">Letters</button></nav>
 <div class="cta"><button id="start" class="main" hidden>Add my letters</button><button id="pdfTop" class="main" hidden>Save PDF</button></div>
 <button id="help">Help</button>

@@ -65,13 +65,13 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('acctBox').hidde
 
 /* ---------------- the "save your letters" box ---------------- */
 
-// Shows on the first visit (after the tutorial) and again when a set of letters is finished. It steps aside
-// while someone draws, and once it has been closed twice it stays away.
+// Shows only once there are letters to save: when someone comes back to letters that are just in this browser,
+// and when a set of letters is finished. It steps aside while someone draws, and once it has been closed twice it stays away.
 const ASKED = 'handmaker-asked';
 const asked = () => { try { return +localStorage.getItem(ASKED) || 0; } catch { return 0; } };
 let ready = false;    // true once the server says nobody is signed in
 function nudge(done) {
-  if (!ready || state !== 'out' || asked() > (done ? 1 : 0) || $('tour').open || !$('acctBox').hidden) return;
+  if (!ready || !App.raw().length || state !== 'out' || asked() > (done ? 1 : 0) || $('tour').open || !$('acctBox').hidden) return;
   $('nudgeT').textContent = done ? 'Nice work! Now save your letters' : 'Save your letters';
   $('nudge').hidden = false;
 }
