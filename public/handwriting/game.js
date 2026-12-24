@@ -24,7 +24,7 @@ function match(real, text, bank, seed) { const size = cs => { const b = box(cs);
   return { real, made: mv(made, -box(made).x0, 0), big: raw / bank.pen }; } // big: over 1 when the writing was small, so its pen looks thick
 
 // ---- the picture ----
-const SITE = 'premdoshi.com/handwriting', FONT = '"Instrument Sans", system-ui, sans-serif';
+const SITE = 'yourownhandwriting.com', FONT = '"Instrument Sans", system-ui, sans-serif';
 function picture(c, o, ink, answer) { // o: { a, b } in letter units, and which one is by hand
   const x = c.getContext('2d'), W = c.width = 1080, Hh = c.height = 1350, bs = [o.a, o.b].map(box), k = Math.min(...bs.map(b => Math.min(800 / (b.x1 - b.x0), 250 / (Math.max(b.y1, 430) - Math.min(b.y0, -120))))); x.fillStyle = '#e2e2df'; x.fillRect(0, 0, W, Hh); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   x.fillStyle = '#1a1b1e'; x.font = `600 76px ${FONT}`; x.fillText(answer ? 'Did you get it?' : 'Which one is really me?', W / 2, 150); x.fillStyle = '#54565b'; x.font = `400 36px ${FONT}`; x.fillText('I wrote one by hand. The other one is typed.', W / 2, 216);

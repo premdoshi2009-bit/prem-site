@@ -9,8 +9,9 @@
 //   POST   /api/handwriting/logout
 //   DELETE /api/handwriting/account    deletes the account, its sessions and its letters
 
+import { makerPage } from './address.js';
+
 const BASE = '/api/handwriting/';
-const PAGE = '/handwriting/';
 const PARTS = ['p0', 'p1', 'p2', 'd'];
 const SESSION_COOKIE = '__Host-hw_session';
 const FLOW_COOKIE = '__Host-hw_flow';
@@ -51,12 +52,12 @@ export async function handwriting(request, env) {
 
 /* ---------------- sign-in with Google ---------------- */
 
-const back = (why, cookies = []) => redirect(`${PAGE}?signin=${why}`, cookies);
+const back = (url, why, cookies = []) => redirect(`${makerPage(url)}?signin=${why}`, cookies);
 const redirectUri = url => `${url.origin}${BASE}callback`;
 
 async function login(request, url, env) {
-  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return back('unavailable');
-  if (!await allowed(env.HW_LOGIN_LIMIT, `ip:${clientIp(request)}`)) return back('busy');
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return back(url, 'unavailable');
+  if (!await allowed(env.HW_LOGIN_LIMIT, `ip:${clientIp(request)}`)) return back(url, 'busy');
   const state = randomToken(), nonce = randomToken(), verifier = randomToken();
   const q = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
@@ -74,7 +75,7 @@ async function login(request, url, env) {
 
 async function callback(request, url, env) {
   const clearFlow = setCookie(FLOW_COOKIE, '', 0);
-  const fail = why => back(why, [clearFlow]);
+  const fail = why => back(url, why, [clearFlow]);
   if (url.searchParams.get('error')) return fail('cancelled');
   const [state, nonce, verifier] = (readCookie(request, FLOW_COOKIE) || '').split('.');
   const code = url.searchParams.get('code');
@@ -125,7 +126,7 @@ async function callback(request, url, env) {
   ];
   if (old) statements.push(env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256hex(old)));
   await env.DB.batch(statements);
-  return redirect(`${PAGE}?signin=ok`, [clearFlow, setCookie(SESSION_COOKIE, token, SESSION_DAYS * 86400)]);
+  return redirect(`${makerPage(url)}?signin=ok`, [clearFlow, setCookie(SESSION_COOKIE, token, SESSION_DAYS * 86400)]);
 }
 
 // Checks the ID token's signature against Google's published keys, then iss, aud, exp and nonce.

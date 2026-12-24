@@ -11,8 +11,9 @@
 //   GET /api/sec/search?q=..&by=sec     letters from every company that contain a phrase (by=sec or by=co)
 //   GET /api/sec/new                    the last days EDGAR published filings; add ?d=20261221 for that day's letters
 //
-// /api/handwriting/* (accounts for the handwriting maker) lives in handwriting.js.
+// /api/handwriting/* (accounts for the handwriting maker) lives in handwriting.js, and its own address in address.js.
 
+import { address } from './address.js';
 import { handwriting } from './handwriting.js';
 
 const SEC_PER_SECOND = 8;      // SEC allows 10 requests per second; stay under it
@@ -32,6 +33,8 @@ const TTL = {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const there = address(request, env, url);
+    if (there) return there;
     if (url.pathname.startsWith('/api/handwriting/')) return handwriting(request, env);
     if (!url.pathname.startsWith('/api/sec/')) return page(request, env, url);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
