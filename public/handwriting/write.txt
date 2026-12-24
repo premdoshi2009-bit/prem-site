@@ -268,7 +268,7 @@ class Writer:
                 pk,pR,pW=pv if pv else ('',None,0);k=.62 if sc>.7 else .72;P=np.vstack(out) if out else np.zeros((1,2))
                 last=P[P[:,0]>x] if pv else P;top,bot=last[:,1].max(),last[:,1].min();x1=x;big=pk=='∫';ends=[];tallb=pk=='#'
                 for e,up in ((n[1],True),(n[2],False)):
-                    if not e: continue
+                    if not full(e): continue
                     cs,w=s.row(e,sc*k,calm=True);Q=np.vstack(cs)
                     if big: dy=(top-XH*.45*sc if up else bot-XH*.05*sc)-(Q[:,1].min() if up else Q[:,1].min());dx=pW+(25 if up else -pW*.30)*sc
                     else:
@@ -280,8 +280,9 @@ class Writer:
     def word(s,w):
         t=tokens(w);return s.row(t,1+s.r.gauss(0,s.m['size']))+(any(n[0] in ('frac','root','big') or (n[0]=='txt' and '∫' in n[1]) for n in t),)
 def is_math(nodes): return any(n[0]!='txt' or re.search(r'[0-9=≠≈+−×·÷<>≤≥±√∫πθωαμΔΣ^/\[(]',n[1]) for n in nodes) or (len(nodes)==1 and len(nodes[0][1])==1)
-SUB={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','*':'×','⋅':'·','∙':'·','\u00a0':' ','µ':'μ','∆':'Δ','∑':'Σ','…':'...','•':'·','′':"'",'²':'^2','³':'^3','½':'{1}/{2}','¼':'{1}/{4}','¾':'{3}/{4}','ß':'ss','æ':'ae','œ':'oe','Æ':'Ae','Œ':'Oe'}
+SUB={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','*':'×','⋅':'·','∙':'·','\u00a0':' ','µ':'μ','∆':'Δ','∑':'Σ','…':'...','•':'·','′':"'",'²':'^2','³':'^3','½':'{1}/{2}','¼':'{1}/{4}','¾':'{3}/{4}','‐':'-','‑':'-','‒':'-','―':'-','„':'"','‚':"'",'«':'"','»':'"','ﬀ':'ff','ﬁ':'fi','ﬂ':'fl','ﬃ':'ffi','ﬄ':'ffl','ß':'ss','æ':'ae','œ':'oe','Æ':'Ae','Œ':'Oe'}
 PAIR={'(':')','[':']','{':'}'}
+HIDDEN=re.compile('[\u00ad\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]') # characters with no shape that come along with pasted text
 def close(w,i):
     """index of the bracket matching w[i], or -1"""
     d=0
@@ -307,7 +308,7 @@ def auto(w):
     a,b=w[:cut[0]],w[cut[0]+1:];return '{'+strip(a)+'}/{'+strip(b)+'}'
 def tokens(w):
     """nodes: ('txt',run) ('scr',sup,sub) ('frac',num,den) ('root',inside) ('big',inside,bracket) ('sp',)"""
-    w=''.join(SUB.get(c,c) for c in unicodedata.normalize('NFC',w)).replace('sqrt(','√(').replace('sqrt{','√{');out=[];i=0;buf=''
+    w=''.join(SUB.get(c,c) for c in HIDDEN.sub('',unicodedata.normalize('NFC',w))).replace('sqrt(','√(').replace('sqrt{','√{');out=[];i=0;buf=''
     def flush():
         nonlocal buf
         for m in re.findall(f'[{LET}]+|.',buf): out.append(('txt',m))
@@ -317,7 +318,8 @@ def tokens(w):
         if c.isspace(): flush();out.append(('sp',));i+=1;continue
         if c in '^_' and i+1<len(w):
             flush()
-            if w[i+1] in '{': j=close(w,i+1);t=w[i+2:j];i=j+1
+            j=close(w,i+1) if w[i+1]=='{' else -1
+            if j>0: t=w[i+2:j];i=j+1
             else: t=w[i+1];i+=2
             if t in ('−','-') and i<len(w): t+=w[i];i+=1
             e=tokens(t);up=c=='^'
@@ -326,7 +328,8 @@ def tokens(w):
             continue
         if c=='√' and i+1<len(w):
             flush()
-            if w[i+1] in '({': j=close(w,i+1);t=auto(w[i+2:j]);i=j+1
+            j=close(w,i+1) if w[i+1] in '({' else -1
+            if j>0: t=auto(w[i+2:j]);i=j+1
             else:
                 m=re.match(r'\d+(\.\d+)?|.',w[i+1:]);t=m[0];i+=1+m.end()
                 m=re.match(r'([\^_](\{[^}]*\}|.))+',w[i:])
@@ -335,18 +338,20 @@ def tokens(w):
         if c=='{':
             j=close(w,i)
             if j>0 and w[j+1:j+3]=='/{':
-                k=close(w,j+2);flush();out.append(('frac',tokens(w[i+1:j].strip()),tokens(w[j+3:k].strip())));i=k+1;continue
+                k=close(w,j+2)
+                if k>0: flush();out.append(('frac',tokens(w[i+1:j].strip()),tokens(w[j+3:k].strip())));i=k+1;continue
             if j>0: flush();out+=tokens(w[i+1:j]);i=j+1;continue
         if c in '([':
             j=close(w,i)
             if j>0 and ('}/{' in w[i:j] or '√' in w[i:j]): flush();out.append(('big',tokens(w[i+1:j]),c));i=j+1;continue
         buf+=c;i+=1
-    flush();return out
+    flush();return [n for n in out if n[0] in ('txt','sp') or (full(n[1]) and full(n[2]) if n[0]=='frac' else full(n[1]) or full(n[2]) if n[0]=='scr' else full(n[1]))]
+def full(N): return any(n[0]!='sp' for n in N or [])
 def words(line):
     """split at spaces that are not inside {...} or a root"""
     out=[];cur='';d=0;keep=[]
     for i,c in enumerate(line):
-        if c in PAIR: keep.append(c=='{' or line[i-1:i]=='√' or line[max(0,i-4):i]=='sqrt' or (close(line,i)>0 and ('}/{' in line[i:close(line,i)] or '√' in line[i:close(line,i)])))
+        if c in PAIR: j=close(line,i);keep.append(j>0 and (c=='{' or line[i-1:i]=='√' or line[max(0,i-4):i]=='sqrt' or '}/{' in line[i:j] or '√' in line[i:j]))
         elif c in ')]}' and keep: keep.pop();cur+=c;continue
         if c.isspace() and not any(keep):
             if cur: out.append(cur)
@@ -373,14 +378,20 @@ def render(text,out,paper='lined',mode='@MODE@',size=None,seed=None,dpi=200,ink=
         nonlocal drift,lean
         lean=M['slope']*.45+.85*(lean-M['slope']*.45)+r.gauss(0,M['slope']*.3);drift=.45*drift+r.gauss(0,M['edge']*.6)
         return left+ind*ind1+max(-4,drift),lean,r.random()*6
+    def cut(w,room):
+        """writes one word; one too long for a whole line (a web address, say) is cut into pieces that fit"""
+        b=W.word(w)
+        if not b[0]: return []
+        if b[1]*u<=room or len(w)<2 or re.search(r'[{}()\[\]^_√]',w): return [b]
+        n=max(1,min(len(w)-1,int(len(w)*room/(b[1]*u)*.92)));return [q for i in range(0,len(w),n) for q in cut(w[i:i+n],room)]
     def flow(text,spot=None):
         """writes text down the page; a spot is one placed piece, which stays on its page. Returns the box around each word."""
         lines=[];big=False;boxes=[]
         for para in text.rstrip().split('\n'):
-            ind=len(para)-len(para.lstrip(' '));x0,sl,ph=start(ind);x=x0;cur=[];ws=words(para)
+            ind=min(40,len(para)-len(para.lstrip(' ')));x0,sl,ph=start(ind);x=x0;cur=[]
+            ws=[q for w in words(para) for q in cut(w,(PW-12 if spot else right)-left-ind*ind1-12)]
             if not ws: lines.append(None);continue
-            for w in ws:
-                cs,e,b=W.word(w)
+            for cs,e,b in ws:
                 if x+e*u>right and x>x0+1: lines.append((cur,x0,sl,ph,big));cur=[];big=False;x0,sl,ph=start(ind);x=x0
                 cur.append((cs,x));big=big or b;x+=(e+max(190,r.gauss(M['space'],M['ss'])))*u
             lines.append((cur,x0,sl,ph,big));big=False
@@ -453,6 +464,6 @@ if __name__=='__main__':
     a=argparse.ArgumentParser();a.add_argument('textfile');a.add_argument('out',help='output name, no extension')
     a.add_argument('--paper',choices=list(PAPERS),default='lined');a.add_argument('--mode',choices=list(MODES),default='@MODE@')
     a.add_argument('--seed',type=int);a.add_argument('--size',type=float,help='lowercase height in mm (default 2.75, notebook 2.0)')
-    o=a.parse_args();t=open(o.textfile,encoding='utf-8').read();bad=missing(t)
+    o=a.parse_args();t=open(o.textfile,encoding='utf-8-sig').read();bad=missing(t)
     if bad: raise SystemExit('No handwriting sample for: '+' '.join(bad)+'  (add them on the page that made this skill)')
     print(*render(t,o.out,o.paper,o.mode,o.size,o.seed),sep='\n')

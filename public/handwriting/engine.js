@@ -46,13 +46,14 @@ for (let c = 0xC0; c < 0x21C; c++) { const k = String.fromCharCode(c), d = k.nor
 const base = c => ACC[c] ? ACC[c][0] : c, has = (g, c) => !!(g[c] || (ACC[c] && g[ACC[c][0]]));
 
 // ---- reading the typed text ----
-const SUB = { '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '*': '×', '⋅': '·', '∙': '·', '\u00a0': ' ', 'µ': 'μ', '∆': 'Δ', '∑': 'Σ', '\t': ' ', '…': '...', '•': '·', '′': "'", '²': '^2', '³': '^3', '½': '{1}/{2}', '¼': '{1}/{4}', '¾': '{3}/{4}', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'Æ': 'Ae', 'Œ': 'Oe' }, PAIR = { '(': ')', '[': ']', '{': '}' }, LET = 'A-Za-zÀ-ÖØ-öø-ſȘ-ț', RUN = new RegExp(`[${LET}]+|[^]`, 'gu'), WORD = new RegExp(`^[${LET}]+$`);
+const SUB = { '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '*': '×', '⋅': '·', '∙': '·', '\u00a0': ' ', 'µ': 'μ', '∆': 'Δ', '∑': 'Σ', '\t': ' ', '…': '...', '•': '·', '′': "'", '²': '^2', '³': '^3', '½': '{1}/{2}', '¼': '{1}/{4}', '¾': '{3}/{4}', '‐': '-', '‑': '-', '‒': '-', '―': '-', '„': '"', '‚': "'", '«': '"', '»': '"', 'ﬀ': 'ff', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬃ': 'ffi', 'ﬄ': 'ffl', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'Æ': 'Ae', 'Œ': 'Oe' }, PAIR = { '(': ')', '[': ']', '{': '}' }, LET = 'A-Za-zÀ-ÖØ-öø-ſȘ-ț', RUN = new RegExp(`[${LET}]+|[^]`, 'gu'), WORD = new RegExp(`^[${LET}]+$`);
+const HIDDEN = /[\u00ad\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]/g; // characters with no shape that come along with pasted text
 function close(w, i) { let d = 0; for (let j = i; j < w.length; j++) { if (PAIR[w[j]]) d++; else if (')]}'.includes(w[j]) && --d === 0) return j; } return -1; }
 function strip(w) { w = w.trim(); while ('({'.includes(w[0] || ' ') && close(w, 0) === w.length - 1) w = w.slice(1, -1).trim(); return w; }
 function stack(w) { w = strip(w); let d = 0; const cut = []; for (let i = 0; i < w.length; i++) { const c = w[i]; if (PAIR[c]) d++; else if (')]}'.includes(c)) d--; else if (!d && c === '/') cut.push(i); else if (!d && '+−='.includes(c)) return w; }
   if (cut.length !== 1 || (w[cut[0] - 1] === '}' && w[cut[0] + 1] === '{')) return w; return '{' + strip(w.slice(0, cut[0])) + '}/{' + strip(w.slice(cut[0] + 1)) + '}'; }
 function tokens(s) {
-  const w = [...s.normalize('NFC')].map(c => SUB[c] || c).join('').replace(/sqrt\(/g, '√(').replace(/sqrt\{/g, '√{'), out = []; let i = 0, buf = '';
+  const w = [...s.normalize('NFC').replace(HIDDEN, '')].map(c => SUB[c] || c).join('').replace(/sqrt\(/g, '√(').replace(/sqrt\{/g, '√{'), out = []; let i = 0, buf = '';
   const flush = () => { for (const m of buf.match(RUN) || []) out.push(['txt', m]); buf = ''; };
   while (i < w.length) { const c = w[i];
     if (/\s/.test(c)) { flush(); out.push(['sp']); i++; continue; }
@@ -69,7 +70,8 @@ function words(line) { const out = [], keep = []; let cur = ''; for (let i = 0; 
 const isMath = N => N.some(n => n[0] !== 'txt' || /[0-9=≠≈+−×·÷<>≤≥±√∫πθωαμΔΣ^/\[(]/.test(n[1])) || (N.length === 1 && N[0][1].length === 1);
 function leaves(N, f) { for (const n of N) if (n[0] === 'txt') [...n[1]].forEach(f); else for (const e of n.slice(1)) if (Array.isArray(e)) leaves(e, f); }
 function missing(text, bank) { const s = new Set(); for (const l of text.split('\n')) for (const w of words(l)) leaves(tokens(w), c => { if (!has(bank.g, c)) s.add(c); }); return [...s]; }
-function prune(N, g) { return N.map(n => n[0] === 'txt' ? (WORD.test(n[1]) ? ['txt', [...n[1]].filter(c => has(g, c)).join('')] : (has(g, n[1]) ? n : ['txt', ''])) : n[0] === 'sp' ? n : [n[0], ...n.slice(1).map(e => Array.isArray(e) ? prune(e, g) : e)]).filter(n => n[0] !== 'txt' || n[1]).filter(n => n[0] === 'sp' || n[0] === 'txt' || (n[0] === 'frac' ? n[1].length && n[2].length : n[0] === 'scr' ? (n[1] || []).length || (n[2] || []).length : n[1].length)); }
+const full = N => (N || []).some(n => n[0] !== 'sp');
+function prune(N, g) { return N.map(n => n[0] === 'txt' ? (WORD.test(n[1]) ? ['txt', [...n[1]].filter(c => has(g, c)).join('')] : (has(g, n[1]) ? n : ['txt', ''])) : n[0] === 'sp' ? n : [n[0], ...n.slice(1).map(e => Array.isArray(e) ? prune(e, g) : e)]).filter(n => n[0] !== 'txt' || n[1]).filter(n => n[0] === 'sp' || n[0] === 'txt' || (n[0] === 'frac' ? full(n[1]) && full(n[2]) : n[0] === 'scr' ? full(n[1]) || full(n[2]) : full(n[1]))); }
 
 class Writer {
   constructor(bank, mode, seed) { this.b = bank; this.m = MODES[mode]; this.mode = mode; this.s = (seed + { neat: 101, normal: 7919, sloppy: 104729 }[mode]) >>> 0; this.recent = {}; }
@@ -82,7 +84,7 @@ class Writer {
     const g = s => Math.max(-1.7, Math.min(1.7, this.gauss(0, 1))) * s, W = [0, 1, 2].map(() => { const t = this.uni(0, 6.283), f = 6.283 / this.uni(800, 1500); return [Math.cos(t) * f, Math.sin(t) * f, this.uni(0, 6.283), g(A), g(A)]; }), up = 1 + g(A * .005), dn = 1 + g(A * .008), wide = 1 + g(A * .0045), lean = g(A * .003);
     return cs.map(c => { const dot = (k === 'i' || k === 'j') && box([c]).y0 > XH * .95, ox = dot ? g(A * 1.2) : 0, oy = dot ? g(A) : 0; return c.map(([x, y]) => { let X = x * wide + y * lean + ox, Y = (y > XH ? XH + (y - XH) * up : y < 0 ? y * dn : y) + oy; for (const w of W) { const s = Math.sin(x * w[0] + y * w[1] + w[2]); X += w[3] * s; Y += w[4] * s; } return [X, Y]; }); }); }
   pick(k) { const v = this.b.g[k], rec = this.recent[k] || (this.recent[k] = []), n = v.length, keep = n === 2 && this.rnd() < .35 ? 0 : Math.min(n - 1, Math.max(1, Math.floor(n * .6))), last = keep ? rec.slice(-keep) : [], o = v.map((_, i) => i).filter(i => !last.includes(i)), i = this.any(o); rec.push(i); return this.fresh(k, v[i]); }
-  split(w) { const g = this.b.g, m = this.m, hit = k => g[k] && this.rnd() < (g[k].length > 1 ? m.word : m.word * .8);
+  split(w) { const g = this.b.g, m = this.m, hit = k => Array.isArray(g[k]) && this.rnd() < (g[k].length > 1 ? m.word : m.word * .8);
     if (w.length > 1 && hit(w)) return [w];
     const low = w[0].toLowerCase() + w.slice(1); if (w.length > 2 && low !== w && hit(w.slice(1))) return [w[0], w.slice(1)];
     const best = [[0, []]]; for (let i = 0; i < w.length; i++) for (let j = i + 1; j <= Math.min(w.length, i + 6); j++) { const k = w.slice(i, j); if (j - i > 1 && (!g[k] || this.mode === 'neat' || (i === 0 && j === w.length))) continue; const c = best[i][0] + 1 + (j - i > 1 ? this.gauss(-m.join, .45) : 0); if (!best[j] || c < best[j][0]) best[j] = [c, best[i][1].concat(k)]; }
@@ -127,7 +129,7 @@ class Writer {
       else if (t === 'txt') { const run = n[1], al = WORD.test(run); const ks = al && !math ? this.split(run) : [...run]; let seen = 0; for (const k of ks) { const z = sc * (al && !math && run.length > 2 ? 1 + m.fade * .25 - m.fade * seen / (run.length - 1) : 1); seen += k.length; const cs = this.warp(this.shape(k), z, k.length > 2 ? .55 : al && !math ? 1 : .65); put(mv(cs, 0, (this.gauss(0, m.bounce * .55) * cal * sc + bob) * (al ? 1 : .4) + (k === '°' ? 50 * sc : 0)), k, al && !math); } }
       else if (t === 'frac') put(this.frac(n[1], n[2], sc), '#'); else if (t === 'root') put(this.root(n[1], sc), '#'); else if (t === 'big') put(this.paren(n[1], sc, n[2]), '#');
       else { const [pk, , pW] = pv || ['', 0, 0], k = sc > .7 ? .62 : .72, P = pts(out), last = pv ? P.filter(p => p[0] > x) : [[0, 0]]; let top = -1e9, bot = 1e9; for (const p of last) { top = Math.max(top, p[1]); bot = Math.min(bot, p[1]); } const ends = [end], big = pk === '#';
-        for (const [e, up] of [[n[1], true], [n[2], false]]) { if (!e || !e.length) continue; let [cs] = this.row(e, sc * k, true); let dx, dy;
+        for (const [e, up] of [[n[1], true], [n[2], false]]) { if (!full(e)) continue; let [cs] = this.row(e, sc * k, true); let dx, dy;
           if (pk === '∫') { dy = (up ? top - XH * .45 * sc : bot - XH * .05 * sc) - box(cs).y0; dx = pW + (up ? 25 : -pW * .3) * sc; } else { dy = up ? (big ? top - XH * .5 * sc : XH * .82 * sc) : (big ? bot + XH * .05 * sc : -XH * .28 * sc); dx = pk && 'fFTPVY/'.includes(pk) && !up ? pW * .8 : pW + 22 * sc; }
           cs = mv(cs, x + dx, dy); out.push(...cs); ends.push(box(cs).x1); }
         end = Math.max(...ends); pv = ['2', prof(out)[1], end]; x = 0; } }
@@ -137,7 +139,9 @@ class Writer {
 function layout(text, bank, o) { // -> {pages:[[contour in points, y down]], paper}
   const W = new Writer(bank, o.mode, o.seed), M = W.m, [PW, PH, pitch, top, left, rm, dsize] = PAPERS[o.paper], right = PW - rm, u = dsize * (o.scale || 1) * 72 / 25.4 / XH, bottom = PH - .35 * pitch, pages = [[]]; let drift = 0, lean = W.gauss(M.slope * .45, M.slope * .8);
   const start = ind => { lean = M.slope * .45 + .85 * (lean - M.slope * .45) + W.gauss(0, M.slope * .3); drift = .45 * drift + W.gauss(0, M.edge * .6); return [left + ind * 4.82 + Math.max(-4, drift), lean, W.rnd() * 6]; };
-  const lines = []; for (const para of text.replace(/\s+$/, '').split('\n')) { const ind = para.length - para.trimStart().length; let [x0, sl, ph] = start(ind), x = x0, cur = [], big = false; const ws = words(para).map(w => W.word(w)).filter(Boolean); if (!ws.length) { lines.push(null); continue; }
+  // a word too long for a whole line (a web address, say) is cut into pieces that fit
+  const cut = (w, room) => { const r = W.word(w), c = [...w]; if (!r) return []; if (r[1] * u <= room || c.length < 2 || /[{}()\[\]^_√]/.test(w)) return [r]; const n = Math.max(1, Math.min(c.length - 1, Math.floor(c.length * room / (r[1] * u) * .92))), o = []; for (let i = 0; i < c.length; i += n) o.push(...cut(c.slice(i, i + n).join(''), room)); return o; };
+  const lines = []; for (const para of text.replace(/\s+$/, '').split('\n')) { const ind = Math.min(40, para.length - para.trimStart().length); let [x0, sl, ph] = start(ind), x = x0, cur = [], big = false; const ws = words(para).flatMap(w => cut(w, right - left - ind * 4.82 - 12)); if (!ws.length) { lines.push(null); continue; }
     for (const [cs, e, b] of ws) { if (x + e * u > right && x > x0 + 1) { lines.push([cur, x0, sl, ph, big]); cur = []; big = false; [x0, sl, ph] = start(ind); x = x0; } cur.push([cs, x]); big = big || b; x += (e + Math.max(190, W.gauss(M.space, M.ss))) * u; } lines.push([cur, x0, sl, ph, big]); }
   const step = o.paper === 'lined' ? 1 : .5, base = o.paper === 'notebook' ? 1 : 1.3; let row = -1, low = 0, was = false;
   for (const L of lines) { if (!L) { row = Math.ceil(row - 1e-6) + 1; low = Math.max(0, low - pitch); continue; } const [cur, , sl, ph, tall] = L, b = box([].concat(...cur.map(c => c[0]))), hi = b.y1 * u, lo = -b.y0 * u; row += Math.max(1, tall || was ? (low + hi + XH * .28 * u) / pitch : 1); row = tall ? Math.ceil(row / step - 1e-6) * step : Math.ceil(row - 1e-6);
