@@ -431,7 +431,38 @@ tr.pick:focus-visible{outline:2px solid #1F4E79;outline-offset:-2px}
     rows.forEach(function(r){ h += '<tr'+(pickable?' class="pick" data-p="'+r[0]+'"':'')+'><th>'+r[1]+'</th><td>'+r[2]+'</td></tr>'; });
     return h + '</tbody></table>';
   }
+  // The same print redrawn for a phone: bigger numbers, title block underneath, and room to tap
+  function partPrintSmall(){
+    var I = INK, s = '<svg viewBox="0 0 400 464" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Part print of a mounting plate" style="max-height:none">';
+    function ln(a){ return '<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+a[2]+'" y2="'+a[3]+'"/>'; }
+    function ah(x,y,dir){ var d={l:[7,-3.5,7,3.5],r:[-7,-3.5,-7,3.5],u:[-3.5,7,3.5,7],d:[-3.5,-7,3.5,-7]}[dir]; return '<polygon points="'+x+','+y+' '+(x+d[0])+','+(y+d[1])+' '+(x+d[2])+','+(y+d[3])+'" fill="'+I+'"/>'; }
+    // plate, holes and front view
+    s += '<g stroke="'+I+'" fill="none" stroke-width="2.4"><rect x="78" y="52" width="228" height="152"/><circle cx="135" cy="128" r="9.5"/><circle cx="249" cy="128" r="9.5"/><rect x="78" y="270" width="228" height="12"/></g>';
+    s += '<g stroke="'+I+'" stroke-width="1.4" stroke-dasharray="4 3">' + [125.5,144.5,239.5,258.5].map(function(x){ return ln([x,270,x,282]); }).join('') + '</g>';
+    // center marks, then dimension lines
+    s += '<g stroke="'+I+'" stroke-width="1.1" fill="none"><g stroke-dasharray="8 3 2 3">' + [[122,128,148,128],[135,115,135,141],[236,128,262,128],[249,115,249,141]].map(ln).join('') + '</g>';
+    s += [[78,48,78,18],[306,48,306,18],[78,26,306,26], [310,52,336,52],[310,204,336,204],[328,52,328,204],
+      [78,208,78,232],[135,141,135,232],[78,224,135,224], [249,141,249,232],[306,208,306,232],[249,224,306,224],
+      [74,128,48,128],[74,204,48,204],[56,128,56,204], [231,92,244,119]].map(ln).join('') + '</g>';
+    s += ah(78,26,'l')+ah(306,26,'r')+ah(328,52,'u')+ah(328,204,'d')+ah(78,224,'l')+ah(135,224,'r')+ah(249,224,'l')+ah(306,224,'r')+ah(56,128,'u')+ah(56,204,'d');
+    s += '<g font-family="DM Mono,monospace" font-size="17" font-weight="500" fill="'+I+'">';
+    s += '<rect x="166" y="14" width="52" height="24" fill="#FAFCFE"/><text x="192" y="32" text-anchor="middle">6.00</text>';
+    s += '<text x="338" y="124">4.00</text><text x="338" y="145">&#177;.03</text>';
+    s += '<text x="106.5" y="246" text-anchor="middle">1.50</text><text x="277.5" y="246" text-anchor="middle">1.50</text>';
+    s += '<text x="6" y="172">2.00</text><text x="94" y="88">&#216;.50 THRU (2)</text></g>';
+    s += '<g font-family="DM Mono,monospace" font-size="13" fill="#5D6772" text-anchor="middle"><text x="192" y="228">TOP VIEW</text><text x="192" y="308">FRONT VIEW</text></g>';
+    // title block: part on its own row, the rest in pairs
+    var tb = [['PART','MOUNTING PLATE','tb0',8,384,0],['MATL','A36 1/4 PL','material',8,192,1],['QTY','4','tb2',200,192,1],['SCALE','1:4','scale',8,192,2],['DWG','WS-102','tb4',200,192,2]];
+    s += '<g font-family="DM Mono,monospace" fill="'+I+'">';
+    tb.forEach(function(r){ var y = 324 + r[5]*45; s += '<rect x="'+r[3]+'" y="'+y+'" width="'+r[4]+'" height="45" fill="#fff" stroke="'+I+'" stroke-width="1.6"/><text x="'+(r[3]+8)+'" y="'+(y+16)+'" font-size="13" fill="#5D6772">'+r[0]+'</text><text x="'+(r[3]+8)+'" y="'+(y+36)+'" font-size="17" font-weight="500">'+r[1]+'</text>'; });
+    s += '</g>';
+    [['len',146,4,92,44],['height',330,100,68,56],['loc',80,212,53,44],['hole',86,64,152,36],['center',113,106,44,44],['hidden',112,254,160,40],['vis',284,254,44,40]].concat(
+      tb.map(function(r){ return [r[2], r[3]+2, 326+r[5]*45, r[4]-4, 41]; })
+    ).forEach(function(h){ s += '<rect class="hit" data-p="'+h[0]+'" x="'+h[1]+'" y="'+h[2]+'" width="'+h[3]+'" height="'+h[4]+'" rx="4"/>'; });
+    return s + '</svg>';
+  }
   function partPrint(){
+    if(window.matchMedia('(max-width:640px)').matches) return partPrintSmall();
     var I = INK, s = '<svg viewBox="0 0 700 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Part print of a mounting plate" style="max-height:420px">';
     s += '<g font-family="DM Mono,monospace" font-size="13" fill="'+I+'">';
     s += '<text x="120" y="268" font-size="11" fill="#5D6772">TOP VIEW</text><text x="120" y="318" font-size="11" fill="#5D6772">FRONT VIEW</text>';
@@ -969,6 +1000,13 @@ tr.pick:focus-visible{outline:2px solid #1F4E79;outline-offset:-2px}
     };
   }
 
+  // Reads what someone typed: 0.75, 3/4, 1 1/2, with or without units after it
+  function readNum(s){
+    var f = String(s).match(/^\s*(?:(\d+)[\s-]+)?(\d+)\s*\/\s*(\d+)(?!\s*[\d\/])/);
+    if(f && +f[3]) return (+f[1]||0) + f[2]/f[3];
+    return parseFloat(String(s).replace(/[^0-9.\-]/g,''));
+  }
+
   // --- number: type an answer
   function renderNumber(t, st){
     st.innerHTML = (t.html ? t.html() : '') + '<div class="numrow"><input id="numIn" inputmode="decimal" autocomplete="off" aria-label="Your answer"><span>'+(t.unit||'')+'</span></div>';
@@ -977,7 +1015,7 @@ tr.pick:focus-visible{outline:2px solid #1F4E79;outline-offset:-2px}
     inp.addEventListener('input', function(){ $('check').disabled = inp.value.trim() === ''; });
     inp.addEventListener('keydown', function(e){ if(e.key === 'Enter' && !$('check').disabled && !done){ e.preventDefault(); checkFn(); } });
     checkFn = function(){
-      var v = parseFloat(inp.value.replace(/[^0-9.\-]/g,''));
+      var v = readNum(inp.value);
       var ok = !isNaN(v) && Math.abs(v - t.answer) <= (t.tol||0);
       inp.disabled = true; inp.style.borderColor = ok ? 'var(--good)' : 'var(--bad)';
       finishTask(ok, ok ? '' : '<p style="margin:4px 0">Answer: '+t.answer.toFixed(2)+' '+(t.unit||'')+'</p>');
@@ -992,7 +1030,7 @@ tr.pick:focus-visible{outline:2px solid #1F4E79;outline-offset:-2px}
       if(f.type === 'select'){
         h += '<select><option value="">Choose…</option>' + f.opts.map(function(o){ return '<option>'+o+'</option>'; }).join('') + '</select>';
       } else {
-        h += '<span class="u"><input inputmode="decimal" autocomplete="off"><span>'+f.unit+'</span></span>';
+        h += '<span class="u"><input'+(f.unit === 'in' ? '' : ' inputmode="decimal"')+' autocomplete="off"><span>'+f.unit+'</span></span>';
       }
       h += '</label>';
     });
@@ -1005,7 +1043,7 @@ tr.pick:focus-visible{outline:2px solid #1F4E79;outline-offset:-2px}
       var all = true;
       st.querySelectorAll('.rig label').forEach(function(l){
         var f = t.fields[+l.getAttribute('data-f')], c = l.querySelector('select,input'), v = c.value.trim();
-        var ok = f.type === 'select' ? v === f.ok : f.test(v.replace(/[^0-9.\-]/g,''));
+        var ok = f.type === 'select' ? v === f.ok : f.test(readNum(v));
         l.classList.add(ok ? 'ok' : 'bad'); c.disabled = true;
         if(!ok){ all = false; var m = document.createElement('small'); m.textContent = 'WPS: ' + f.want; l.appendChild(m); }
       });

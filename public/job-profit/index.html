@@ -426,7 +426,7 @@ footer a{color:inherit}
 
   var lastRows = [];
   function render(){
-    if(!jobs){ return; }
+    if(!jobs){ requote(); return; }
     if(rollWatch) rollWatch.disconnect();
     var C = costs(), groups = {}, order = [], lost = 0, lostAmt = 0, rev = 0, trueP = 0, jobberP = 0, free = [], freeCost = 0;
     jobs.forEach(function(j){
@@ -452,7 +452,7 @@ footer a{color:inherit}
     h += '<div class="kpi warn"><div class="l">Real profit</div><div class="v">'+fmt(trueP)+'</div><div class="s">'+pct(trueP/rev)+' after drive, truck, overhead</div></div>';
     h += '</div>';
     if(worst){
-      h += '<div class="callout"><b>'+esc(worst.name)+'</b> lost '+fmt(-worst.profit)+' across '+worst.n+' jobs. Break-even is about '+fmt(worst.cost/worst.n)+' a job and you averaged '+fmt(worst.rev/worst.n)+'. At a '+Math.round(C.margin*100)+'% margin you would charge about '+fmt(worst.cost/worst.n/(1-C.margin))+'.</div>';
+      h += '<div class="callout"><b>'+esc(worst.name)+'</b> lost '+fmt(-worst.profit)+' '+(worst.n===1?'on 1 job':'across '+worst.n+' jobs')+'. Break-even is about '+fmt(worst.cost/worst.n)+' a job and you '+(worst.n===1?'charged ':'averaged ')+fmt(worst.rev/worst.n)+'. At a '+Math.round(C.margin*100)+'% margin you would charge about '+fmt(worst.cost/worst.n/(1-C.margin))+'.</div>';
     }
     h += '<div class="tablewrap"><table><thead><tr><th>'+(groupMode==='type'?'Job type':'Job title')+'</th><th>Jobs</th><th>Avg price</th><th>'+(manualMode?'Profit before drive':'Jobber profit')+'</th><th>Real profit</th><th>Real margin</th><th>Break-even</th><th>Price at '+Math.round(C.margin*100)+'%</th><th>Left on table</th></tr></thead><tbody>';
     rows.forEach(function(g){
@@ -464,7 +464,7 @@ footer a{color:inherit}
     h += '<span class="muted">'+fmt(shortTotal)+' left on the table vs. your target margin</span>';
     h += '<button class="btn" id="dl" type="button">Download price list (CSV)</button></div>';
     if(free.length){
-      h += '<p class="muted" style="margin:12px 0 0;font-size:13px">'+free.length+' no-charge visit'+(free.length>1?'s':'')+' (likely callbacks or warranty) cost about '+fmt(freeCost)+'. They are counted in real profit but left out of the table.</p>';
+      h += '<p class="muted" style="margin:12px 0 0;font-size:13px">'+free.length+' no-charge visit'+(free.length>1?'s':'')+' (likely callbacks or warranty) cost about '+fmt(freeCost)+'. '+(free.length>1?'They are':'It is')+' counted in real profit but left out of the table.</p>';
     }
     var notes = [];
     if(!jobs.hasTime) notes.push(jobs.hasLabor ? 'No Time tracked column, so hours are estimated from labor cost.' : 'No Time tracked or labor cost columns, so hours use typical times per job type.');
@@ -476,8 +476,10 @@ footer a{color:inherit}
     $('resultsBody').querySelectorAll('[data-g]').forEach(function(b){ b.addEventListener('click', function(){ groupMode = b.getAttribute('data-g'); render(); }); });
     $('dl').addEventListener('click', download);
     fillTypes();
-    if($('verdict').classList.contains('show')) quote();
+    requote();
   }
+  // A quote that is already showing follows every change in costs
+  function requote(){ if($('verdict').classList.contains('show')) quote(); }
 
   function download(){
     var C = costs();
@@ -522,7 +524,7 @@ footer a{color:inherit}
   function load(list, label){
     jobs = list; source = label; manualMode = !!list.manual;
     var st = $('status'); st.hidden = false; st.className = 'status ok';
-    st.textContent = list.length + ' jobs loaded' + (label ? ' from ' + label : '') + '.';
+    st.textContent = list.length + (list.length===1 ? ' job' : ' jobs') + ' loaded' + (label ? ' from ' + label : '') + '.';
     var before = kpiTexts();
     render();
     roll(before);
