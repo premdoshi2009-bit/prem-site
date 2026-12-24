@@ -49,8 +49,8 @@ function show(s, msg) {
   $('acctPick').hidden = state !== 'choose';
   $('acctState').textContent = SAY[state] || '';
   $('keepNote').textContent = state === 'out'
-    ? 'Photos and letters stay in this browser. Only copy handwriting that\'s yours.'
-    : 'Photos stay in this browser. Your letters are saved to your account. Only copy handwriting that\'s yours.';
+    ? 'Only copy handwriting that\'s yours.'
+    : 'Your letters are saved to your account. Only copy handwriting that\'s yours.';
   if (msg !== undefined) $('acctMsg').textContent = msg;
 }
 const panel = open => { $('acctBox').hidden = !open; if (state !== 'out') $('acctBtn').setAttribute('aria-expanded', open); if (!open) $('acctMsg').textContent = ''; };
