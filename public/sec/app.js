@@ -11,7 +11,7 @@ function pretty(name) {
   const s = String(name || '').replace(/\s*[\/\\]\s*([A-Z]{2,3}\s*[\/\\]?)?\s*$/, '');
   if (/[a-z]/.test(s)) return s;
   return s.replace(/[A-Z]+/g, (w, at) => SMALL[w] && !(at === 0 && /^(and|of|for)$/.test(SMALL[w])) ? SMALL[w] : w.length < 4 ? w : w[0] + w.slice(1).toLowerCase())
-    .replace(/(['’])S\b/g, '$1s');
+    .replace(/(['’])S\b/g, '$1s').replace(/\bMc([a-z])/g, (all, c) => 'Mc' + c.toUpperCase()).replace(/\bJpmorgan\b/g, 'JPMorgan');
 }
 const short = name => pretty(name).replace(/,?\s+(Inc|Incorporated|Corp|Corporation|Co|Ltd|Limited|plc|LLC|L\.?P)\.?$/i, '');
 const bareName = name => short(name).toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -251,6 +251,14 @@ async function lookup(q, push = true) {
   let data;
   try {
     data = await api(`/api/sec/company?q=${encodeURIComponent(q)}`);
+    // Big banks have filed so much that the list comes in several parts.
+    for (let part = 1; part < (data.parts || 1); part++) {
+      if (my !== run) return;
+      showProgress(`${pretty(data.name)} has a very long filing history, reading part ${part + 1} of ${data.parts}…`, 0.03);
+      const older = await api(`/api/sec/company?q=${data.cik}&part=${part}&files=${data.files}`);
+      data.letters.push(...older.letters); Object.assign(data.index, older.index);
+    }
+    data.letters?.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
   } catch (e) {
     if (my !== run) return;
     setBusy(false);
@@ -440,7 +448,8 @@ function dimChart(accs) {
 /* ---------------- the list of reviews ---------------- */
 // Companies that got a new number at the SEC after a merger or reorganization. Their older letters stay under the old number.
 const EARLIER = {
-  2115436: [34088, 'Exxon Mobil Corp'], 1652044: [1288776, 'Google Inc.'], 1744489: [1001039, 'the old Walt Disney Co'],
+  2115436: [34088, 'Exxon Mobil Corp'], 2012383: [1364742, 'the old BlackRock'], 2134688: [96021, 'Sysco Corp'],
+  2161815: [1001085, 'the old Brookfield Corp'], 2155396: [1406234, 'Brookfield Infrastructure Partners L.P.'], 2154631: [1533232, 'Brookfield Renewable Partners L.P.'], 2058897: [1071371, 'Bancolombia'], 1652044: [1288776, 'Google Inc.'], 1744489: [1001039, 'the old Walt Disney Co'],
   1613103: [64670, 'Medtronic Inc'], 1730168: [1649338, 'Broadcom Pte. Ltd.'], 1649338: [1441634, 'Avago Technologies'],
   1707925: [884905, 'Praxair, now Linde Inc'], 1739940: [701221, 'the old Cigna'], 1571996: [826083, 'Dell Inc'], 833444: [53669, 'the old Johnson Controls'],
 };

@@ -3,6 +3,7 @@
 // that doesn't exist gets ./public/404.html.
 //
 //   GET /api/sec/company?q=AAPL         company + list of comment letters (UPLOAD / CORRESP)
+//                                       a very long filing history comes in parts: add &part=1&files=73 for the next one
 //   GET /api/sec/letters?cik=..&a=..    text of up to 8 letters (accession numbers, comma separated)
 //   GET /api/sec/pdf?cik=..&a=..&name=  a letter's PDF, for letters that SEC only publishes as PDF
 //   GET /api/sec/suggest?q=app          up to 8 companies for the search box; add &old=1 for ones without a ticker
@@ -17,6 +18,7 @@ import { handwriting } from './handwriting.js';
 const SEC_PER_SECOND = 8;      // SEC allows 10 requests per second; stay under it
 const SEC_TIMEOUT_MS = 12000;  // give up on a slow SEC answer after this long
 const MAX_BATCH = 8;
+const FILES_PER_PART = 24;     // this server may make 50 requests per visit; banks' filing lists can be over 70 files
 
 const TTL = {
   tickers: 24 * 3600,          // ticker list changes rarely
@@ -232,8 +234,47 @@ function resolveQuery(q, rows) {
 // Forms that never get a comment letter of their own; left out of the filing index to keep it small.
 const SKIP_FORM = /^([345](\/A)?$|144|424|497|FWP|SC 13[DFG]|13F|D$|D\/A|CORRESP|UPLOAD|SD|EFFECT|S-8|IRANNOTICE|25-NSE|15-1|CERT|8-A12)/;
 
+// Sorts a list of filings into comment letters and everything a letter could be about.
+function takeFilings(f, letters, index) {
+  for (let i = 0; i < f.accessionNumber.length; i++) {
+    const form = f.form[i];
+    if (form === 'UPLOAD' || form === 'CORRESP') {
+      letters.push({
+        acc: f.accessionNumber[i], form, date: f.filingDate[i],
+        time: f.acceptanceDateTime ? f.acceptanceDateTime[i] : '', doc: f.primaryDocument[i] || '',
+      });
+    } else if (!SKIP_FORM.test(form)) {
+      index[f.accessionNumber[i]] = [form, f.filingDate[i], f.reportDate ? f.reportDate[i] : ''];
+    }
+  }
+}
+
+// Older filings live in extra files, numbered from 1. Reads one part's worth of them.
+async function takeOlder(cik, part, files, letters, index, c) {
+  const pad = String(cik).padStart(10, '0');
+  for (let n = part * FILES_PER_PART + 1; n <= Math.min(files, (part + 1) * FILES_PER_PART); n++) {
+    const name = `CIK${pad}-submissions-${String(n).padStart(3, '0')}.json`;
+    takeFilings(await withRetry(async () => {
+      const r = await secFetch(`https://data.sec.gov/submissions/${name}`, c);
+      if (!r) throw new SecError('Part of the filing history is missing on SEC right now.', 502);
+      return readBody(r.json());
+    }, name), letters, index);
+  }
+}
+
+async function loadPart(cik, part, files, c) {
+  const key = `part-v1-${cik}-${part}-${files}`;
+  const hit = await cacheGetText(c, key);
+  if (hit) return hit;
+  const letters = [], index = {};
+  await takeOlder(cik, part, files, letters, index, c);
+  const text = JSON.stringify({ letters, index });
+  cachePut(c, key, text, TTL.company);
+  return text;
+}
+
 async function loadCompany(cik, c) {
-  const key = `company-v3-${cik}`;
+  const key = `company-v4-${cik}`;
   const cachedText = await cacheGetText(c, key);
   if (cachedText) return cachedText;
 
@@ -246,34 +287,15 @@ async function loadCompany(cik, c) {
 
   const letters = [];
   const index = {};
-  const take = f => {
-    for (let i = 0; i < f.accessionNumber.length; i++) {
-      const form = f.form[i];
-      if (form === 'UPLOAD' || form === 'CORRESP') {
-        letters.push({
-          acc: f.accessionNumber[i], form, date: f.filingDate[i],
-          time: f.acceptanceDateTime ? f.acceptanceDateTime[i] : '', doc: f.primaryDocument[i] || '',
-        });
-      } else if (!SKIP_FORM.test(form)) {
-        index[f.accessionNumber[i]] = [form, f.filingDate[i], f.reportDate ? f.reportDate[i] : ''];
-      }
-    }
-  };
-  take(sub.filings.recent);
-  // Older filings live in extra files listed under filings.files.
-  for (const file of sub.filings.files || []) {
-    take(await withRetry(async () => {
-      const fr = await secFetch(`https://data.sec.gov/submissions/${file.name}`, c);
-      if (!fr) throw new SecError('Part of the filing history is missing on SEC right now.', 502);
-      return readBody(fr.json());
-    }, file.name));
-  }
+  takeFilings(sub.filings.recent, letters, index);
+  const files = (sub.filings.files || []).length;
+  await takeOlder(cik, 0, files, letters, index, c);
   letters.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 
   const text = JSON.stringify({
     cik: Number(cik), name: sub.name, tickers: sub.tickers || [], exchanges: sub.exchanges || [],
     former: (sub.formerNames || []).map(f => [String(f.name || ''), String(f.to || '').slice(0, 10)]).filter(f => f[0]),
-    letters, index, fetched: new Date().toISOString(),
+    letters, index, files, parts: Math.max(1, Math.ceil(files / FILES_PER_PART)), fetched: new Date().toISOString(),
   });
   cachePut(c, key, text, TTL.company);
   return text;
@@ -282,6 +304,11 @@ async function loadCompany(cik, c) {
 async function company(url, c) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
   if (!q) return json({ error: 'bad_request', message: 'Type a ticker or company name.' }, 400);
+  const part = Number(url.searchParams.get('part')), files = Number(url.searchParams.get('files'));
+  if (url.searchParams.has('part')) {
+    if (!/^\d{1,10}$/.test(q) || !Number.isInteger(part) || !Number.isInteger(files) || part < 1 || files > 999 || part * FILES_PER_PART >= files) return json({ error: 'bad_request', message: 'Bad history request.' }, 400);
+    return new Response(await loadPart(Number(q), part, files, c), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600' } });
+  }
   const res = /^\d{1,10}$/.test(q) ? { cik: Number(q) } : resolveQuery(q, await loadTickers(c));
   if (res.choices) return json({ choices: res.choices }, 200, 3600);
   const notFound = () => json({ error: 'not_found', message: `No company on EDGAR matches “${q}”.` }, 404);
