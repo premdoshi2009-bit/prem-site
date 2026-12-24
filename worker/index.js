@@ -189,7 +189,10 @@ async function loadTickers(c) {
   return tickerRows;
 }
 
-const normName = s => s.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ')
+// Lower case, without accents or apostrophes, so "McDonald's" finds MCDONALDS CORP and "Estée" finds ESTEE.
+const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f'\u2018\u2019`]/g, '').toLowerCase();
+const squash = s => plain(s).replace(/[^a-z0-9]+/g, '');
+const normName = s => plain(s).replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ')
   .replace(/\b(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|llc|lp|holdings?|group|the|sa|nv|ag)\b/g, ' ')
   .replace(/\s+/g, ' ').trim();
 
@@ -214,6 +217,11 @@ function resolveQuery(q, rows) {
     const prev = byCik.get(cik);
     if (!prev || rank < prev.rank) byCik.set(cik, { cik, name: title, ticker, rank });
   }
+  // Nothing matched word for word: try without the spaces, so "jp morgan" finds JPMORGAN CHASE.
+  const run = squash(nq);
+  if (!byCik.size && run.length > 3) for (const [ticker, cik, title] of rows) {
+    if (!byCik.has(cik) && squash(normName(title)).startsWith(run)) byCik.set(cik, { cik, name: title, ticker, rank: 1 });
+  }
   const list = [...byCik.values()].sort((a, b) => a.rank - b.rank || a.name.length - b.name.length);
   if (!list.length) return {};
   const exactNames = list.filter(x => x.rank === 0);
@@ -222,10 +230,10 @@ function resolveQuery(q, rows) {
 }
 
 // Forms that never get a comment letter of their own; left out of the filing index to keep it small.
-const SKIP_FORM = /^(3|4|5|144|424|FWP|SC 13|13F|D$|D\/A|CORRESP|UPLOAD|SD|EFFECT|S-8|IRANNOTICE|25-NSE|15-1|CERT|8-A12)/;
+const SKIP_FORM = /^([345](\/A)?$|144|424|497|FWP|SC 13[DFG]|13F|D$|D\/A|CORRESP|UPLOAD|SD|EFFECT|S-8|IRANNOTICE|25-NSE|15-1|CERT|8-A12)/;
 
 async function loadCompany(cik, c) {
-  const key = `company-v2-${cik}`;
+  const key = `company-v3-${cik}`;
   const cachedText = await cacheGetText(c, key);
   if (cachedText) return cachedText;
 
@@ -294,18 +302,19 @@ async function company(url, c) {
 
 // Companies for what's typed so far. SEC lists tickers biggest company first, so ties keep that order.
 async function suggest(url, c) {
-  const q = (url.searchParams.get('q') || '').trim().toLowerCase().slice(0, 40);
+  const q = plain((url.searchParams.get('q') || '').trim()).slice(0, 40), run = squash(q);
   if (!q) return json({ companies: [] }, 200, 3600);
-  if (url.searchParams.get('old')) return json({ companies: q.length < 3 ? [] : (await oldCompanies(q, c)).slice(0, 4) }, 200, 3600);
+  if (url.searchParams.get('old')) return json({ companies: q.length < 3 ? [] : (await oldCompanies((url.searchParams.get('q') || '').slice(0, 40), c)).slice(0, 4) }, 200, 3600);
   const t = q.replace(/[./\s]/g, '-');
   const best = new Map();
   for (const [ticker, cik, title] of await loadTickers(c)) {
-    const tk = ticker.toLowerCase(), name = title.toLowerCase();
+    const tk = ticker.toLowerCase(), name = plain(title);
     let rank = -1;
     if (tk === t) rank = 0;
     else if (name.startsWith(q)) rank = 1;
     else if (tk.startsWith(t)) rank = 2;
     else if (q.length > 1 && name.includes(' ' + q)) rank = 3;
+    else if (run.length > 3 && squash(name).startsWith(run)) rank = 4;
     if (rank < 0) continue;
     const prev = best.get(cik);
     if (!prev || rank < prev.rank) best.set(cik, { ticker, cik, name: title, rank });
@@ -320,7 +329,7 @@ async function oldCompanies(q, c) {
   q = q.toLowerCase().replace(/[^\p{L}\d&.' -]+/gu, ' ').replace(/\s+/g, ' ').trim();
   const words = normName(q).split(' ').filter(Boolean);
   if (!words.length) return [];
-  const key = `old-v2-${encodeURIComponent(q)}`;
+  const key = `old-v3-${encodeURIComponent(q)}`;
   let text = await cacheGetText(c, key);
   if (!text) {
     const today = new Date().toISOString().slice(0, 10);
@@ -406,10 +415,11 @@ async function fetchLetter(cik, acc, c) {
 // and as text, so files are folded into letters; total and next count files, which is how EDGAR pages them.
 const SEARCH_PAGE = 100;
 async function search(url, c) {
-  const q = (url.searchParams.get('q') || '').replace(/["\u201C\u201D<>\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+  const q = (url.searchParams.get('q') || '').replace(/["\u201C\u201D<>\\]/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/^([\s\S]{0,300})(?:\s[\s\S]*)?$/, '$1').slice(0, 300);   // cut a long one between words, never inside one
   const by = url.searchParams.get('by') === 'co' ? 'CORRESP' : 'UPLOAD';
   const from = Math.min(9900, Math.max(0, Math.floor(Number(url.searchParams.get('from')) / SEARCH_PAGE) * SEARCH_PAGE || 0));
-  if (q.length < 2) return json({ error: 'bad_request', message: 'Type at least two letters.' }, 400);
+  if ((q.match(/[\p{L}\d]/gu) || []).length < 2) return json({ error: 'bad_request', message: 'Type at least two letters.' }, 400);
   const key = `search-v1-${by}-${from}-${encodeURIComponent(q.toLowerCase())}`;
   const hit = await cacheGetText(c, key);
   if (hit) return json(JSON.parse(hit), 200, 3600);

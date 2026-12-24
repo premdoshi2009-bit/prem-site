@@ -10,7 +10,8 @@ const SMALL = {INC:'Inc', CO:'Co', CORP:'Corp', LTD:'Ltd', THE:'The', AND:'and',
 function pretty(name) {
   const s = String(name || '').replace(/\s*[\/\\]\s*([A-Z]{2,3}\s*[\/\\]?)?\s*$/, '');
   if (/[a-z]/.test(s)) return s;
-  return s.replace(/[A-Z]+/g, (w, at) => SMALL[w] && !(at === 0 && /^(and|of|for)$/.test(SMALL[w])) ? SMALL[w] : w.length < 4 ? w : w[0] + w.slice(1).toLowerCase());
+  return s.replace(/[A-Z]+/g, (w, at) => SMALL[w] && !(at === 0 && /^(and|of|for)$/.test(SMALL[w])) ? SMALL[w] : w.length < 4 ? w : w[0] + w.slice(1).toLowerCase())
+    .replace(/(['’])S\b/g, '$1s');
 }
 const short = name => pretty(name).replace(/,?\s+(Inc|Incorporated|Corp|Corporation|Co|Ltd|Limited|plc|LLC|L\.?P)\.?$/i, '');
 const bareName = name => short(name).toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -59,7 +60,7 @@ let newRows = [];
 async function showNew() {
   const box = $('new'), list = $('new-list');
   if (newRows.length || box.dataset.on) return;
-  box.dataset.on = '1';
+  box.dataset.on = '1'; box.hidden = false;
   list.innerHTML = Array(4).fill('<li class="sk-row" aria-hidden="true"><span class="sk"></span><span class="sk"></span></li>').join('');
   try {
     const { days: dates } = await api('/api/sec/new');
@@ -152,10 +153,12 @@ async function suggest() {
   }
 }
 const sOld = new Map();
+const tooShort = phrase => (phrase.match(/[\p{L}\d]/gu) || []).length < 2;   // nothing useful to look for
 function drawSugg(q, keep) {
   const now = sCache.get(q), old = sOld.get(q) || [];
-  sList = [...now.slice(0, old.length ? 7 - Math.min(3, old.length) : 7), ...old.slice(0, 3), { find: input.value.trim() }];
+  sList = [...now.slice(0, old.length ? 7 - Math.min(3, old.length) : 7), ...old.slice(0, 3), ...(tooShort(input.value) ? [] : [{ find: input.value.trim() }])];
   sugg.innerHTML = sList.map((c, i) => c.find ? `<li id="s${i}" class="all" role="option" aria-selected="false" data-i="${i}"><span class="cn">Search every letter for “${esc(c.find)}”</span></li>` : `<li id="s${i}" role="option" aria-selected="false" data-i="${i}"><span class="mono${c.ticker ? '' : ' quiet'}">${esc(c.ticker || 'no ticker')}</span><span class="cn">${esc(pretty(c.name))}${c.now ? `<span class="quiet">, now ${esc(pretty(c.now))}</span>` : ''}</span></li>`).join('');
+  if (!sList.length) { sugg.hidden = true; input.setAttribute('aria-expanded', 'false'); return markSugg(-1); }
   sugg.hidden = false; input.setAttribute('aria-expanded', 'true');
   markSugg(keep ? sList.findIndex(x => keep.find ? x.find : x.cik === keep.cik) : -1);
 }
@@ -188,7 +191,7 @@ let cur = null;      // { q, data, letters, threads, others, view, topic }
 function setView(v) {
   if (document.body.dataset.view === v) return;
   document.body.dataset.view = v;
-  if (v === 'home') document.querySelector('.pitch').insertBefore(form, $('tries')); else $('top').append(form);
+  if (v === 'home') document.querySelector('.pitch').insertBefore(form, document.querySelector('.hints')); else $('top').append(form);
 }
 function setBusy(b) { go.disabled = b; result.setAttribute('aria-busy', b ? 'true' : 'false'); }
 
@@ -206,6 +209,7 @@ function showSkeleton() {
   result.innerHTML = `<section class="company" aria-hidden="true"><h1><span class="sk"></span></h1><div class="facts"><span class="sk"></span></div></section>${progressHtml()}<div class="sk sk-chart"></div><div class="threads">${skThread(true) + skThread() + skThread()}</div>`;
 }
 function showNote(title, text, retry, phrase) {
+  if (phrase && tooShort(phrase)) phrase = '';
   status.textContent = '';
   result.innerHTML = `<div class="note" role="alert"><h2>${esc(title)}</h2><p>${esc(text)}</p>${retry ? '<button class="btn second" type="button" id="retry">Try again</button>' : ''}${phrase ? `<button class="btn second" type="button" id="find-it">Search every letter for “${esc(phrase)}”</button>` : ''}</div>`;
   if (phrase) $('find-it').onclick = () => findPhrase(phrase);
@@ -242,6 +246,8 @@ async function lookup(q, push = true) {
   const label = /^\d+$/.test(q) ? 'the company' : q;
   showProgress(`Finding ${label} on the SEC’s site…`, 0.03);
   status.textContent = `Finding ${label} on the SEC’s site`;
+  // A link to one letter opens that letter again, not just the company behind it.
+  const again = () => { if (!new URLSearchParams(location.search).get('letter')) return lookup(q, false); cur = null; route(rFind || undefined); };
   let data;
   try {
     data = await api(`/api/sec/company?q=${encodeURIComponent(q)}`);
@@ -249,8 +255,8 @@ async function lookup(q, push = true) {
     if (my !== run) return;
     setBusy(false);
     if (e.kind === 'not_found') return showNote(`No company found for “${q}”`, 'Check the ticker, or try the company’s name. This covers companies with letters on EDGAR, including ones that no longer trade. Those are found by name, not by their old ticker.', null, q);
-    if (e.kind === 'sec_unavailable' || e.kind === 'network') return showNote('SEC isn’t answering right now', `${e.message} EDGAR is sometimes slow or down for maintenance. Try again in a minute.`, () => lookup(q, false));
-    return showNote('Something went wrong', e.message, () => lookup(q, false));
+    if (e.kind === 'sec_unavailable' || e.kind === 'network') return showNote('SEC isn’t answering right now', `${e.message} EDGAR is sometimes slow or down for maintenance. Try again in a minute.`, again);
+    return showNote('Something went wrong', e.message, again);
   }
   if (my !== run) return;
   if (data.choices) {
@@ -597,14 +603,14 @@ function closeReader() {
 }
 function leaveReader() {
   if (rPushed) return history.back();
-  const p = new URLSearchParams(location.search); p.delete('letter');
+  const p = new URLSearchParams(location.search); p.delete('letter'); p.delete('find');
   history.replaceState({}, '', '?' + p); closeReader();
 }
 $('r-close').onclick = leaveReader;
 reader.addEventListener('cancel', e => { e.preventDefault(); leaveReader(); });
 $('r-prev').onclick = () => step(-1);
 $('r-next').onclick = () => step(1);
-reader.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+reader.addEventListener('keydown', e => { if (e.altKey || e.ctrlKey || e.metaKey) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
 let copyTimer = 0;
 $('r-copy').onclick = async () => {
   let ok = true; try { await navigator.clipboard.writeText(location.href); } catch (e) { ok = false; }
@@ -650,8 +656,8 @@ function gridHtml(rows) {
 const skSheet = '<div class="sheet" aria-hidden="true">' + [38, 30, 44].map(w => `<span class="sk" style="height:12px;margin:8px 0;width:${w}%"></span>`).join('') + '<br>' + [96, 92, 98, 64].map(w => `<span class="sk" style="height:12px;margin:16px 0;width:${w}%"></span>`).join('') + '</div>';
 
 async function openReader(acc, find = '') {
-  const my = ++rRun;
   if (rAcc === acc && reader.open && !find) return;
+  const my = ++rRun;
   rAcc = acc; rFind = find || ''; if (rFind) rShow = true;
   if (!reader.open) { reader.showModal(); document.documentElement.style.overflow = 'hidden'; }
   $('r-title').textContent = 'Opening the letter'; $('r-sub').textContent = '';
@@ -682,6 +688,7 @@ async function openReader(acc, find = '') {
   };
   paint('');
   if (rFind) underline(rFind);
+  const startAt = rBody.scrollTop;
   if (L.form === 'UPLOAD') return addAnswers(L, text, cik, my);
   // For a reply, get the letter it answers, to mark which paragraphs are the SEC's words.
   if (L.form === 'CORRESP') {
@@ -691,7 +698,8 @@ async function openReader(acc, find = '') {
     let asked = ''; try { asked = await fullText(q, cik); } catch (e) {}
     if (my !== rRun || !asked) return;
     const y = rBody.scrollTop; paint(dropPageBits(asked.split('\n').map(l => l.trim())).join(' '));
-    if (rFind) underline(rFind); else rBody.scrollTop = y;
+    if (rFind) underline(rFind);
+    if (!rFind || Math.abs(y - startAt) > 8) rBody.scrollTop = y;   // stay put if they've started reading
   }
 }
 // Under each question in an SEC letter, what the company said about it, folded until asked for.
@@ -744,6 +752,7 @@ async function showFind(phrase, by) {
   document.title = `“${phrase}” in SEC comment letters`;
   let f = finds.get(key);
   const back = !!f;
+  if (tooShort(phrase)) return showNote('Type a little more', 'A search across every letter needs at least two letters or numbers.');
   if (!f) f = { phrase, by, letters: new Map(), total: 0, big: false, partial: false, done: false, year: '', shown: PER_SHOW, y: 0, text: new Map() };
   findOn = f;
   const tab = (id, label) => `<button type="button" data-by="${id}" aria-pressed="${by === id}">${label}</button>`;
