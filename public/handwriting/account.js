@@ -150,9 +150,9 @@ function flush(closing) {
 }
 const later = () => { clearTimeout(timer); timer = setTimeout(flush, DEBOUNCE); };
 
-// app.js calls this after every change to the letters.
+// app.js calls this after every change to the letters. A change can come before the server has said who's signed in.
 window.HandSync = {
-  changed() { if (!account) return; link.pending = true; keep(); if (state === 'synced') show('saving'); if (state !== 'choose') later(); },
+  changed() { if (!account) { if (link.account) { link.pending = true; keep(); } return; } link.pending = true; keep(); if (state === 'synced') show('saving'); if (state !== 'choose') later(); },
   signedIn: () => !!account,
   finished: () => nudge(true),
 };
@@ -207,15 +207,7 @@ $('signOut').onclick = async () => {
   signedOut(unsynced ? 'Signed out. The letters that weren\'t synced are still in this browser.' : 'Signed out. Your letters are in your account, so they were removed from this browser.');
 };
 
-let delAt = 0;
-$('delAcct').onclick = async () => {
-  const b = $('delAcct');
-  if (Date.now() - delAt > 5000) {
-    delAt = Date.now(); b.textContent = 'Press again to delete everything';
-    setTimeout(() => { b.textContent = 'Delete my account and letters'; }, 5000);
-    return;
-  }
-  delAt = 0; b.textContent = 'Delete my account and letters';
+App.twice($('delAcct'), 'Press again to delete everything', async () => {
   try { await api('account', { method: 'DELETE' }); }
   catch (e) {
     if (e.status === 401) signedOut('You were already signed out, so nothing was deleted. Sign in again to delete your account.');
@@ -224,7 +216,7 @@ $('delAcct').onclick = async () => {
   }
   App.replace([]);
   signedOut('Your account and all its letters are deleted, from this browser and from the server.');
-};
+});
 
 /* ---------------- start ---------------- */
 

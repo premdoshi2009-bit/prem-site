@@ -51,7 +51,7 @@
   }
   // One letter: [key, where it came from, left out or not, ...outlines], each outline a flat list of x, y.
   function good(r) {
-    return Array.isArray(r) && typeof r[0] === 'string' && r[0].length > 0 && r[0].length < 17 && ['p0', 'p1', 'p2', 'd'].includes(r[1]) && (r[2] === 0 || r[2] === 1)
+    return Array.isArray(r) && typeof r[0] === 'string' && r[0].length > 0 && r[0].length < 17 && !(r[0] in {}) && ['p0', 'p1', 'p2', 'd'].includes(r[1]) && (r[2] === 0 || r[2] === 1)
       && r.slice(3).every(c => Array.isArray(c) && c.length % 2 === 0 && c.every(Number.isInteger));
   }
   async function open(s) {

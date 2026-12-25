@@ -282,7 +282,7 @@ function validPart(items, part) {
   for (const it of items) {
     if (!Array.isArray(it) || it.length < 3 || it.length > 3 + 500) return false;
     const [key, src, off] = it;
-    if (typeof key !== 'string' || !/^[^\x00-\x1f\x7f]{1,16}$/u.test(key)) return false;
+    if (typeof key !== 'string' || !/^[^\x00-\x1f\x7f]{1,16}$/u.test(key) || key in {}) return false;   // not a word JavaScript itself uses, such as constructor
     if (src !== part || (off !== 0 && off !== 1)) return false;
     for (let i = 3; i < it.length; i++) {
       const c = it[i];
