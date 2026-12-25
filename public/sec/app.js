@@ -430,7 +430,7 @@ function wireChart() {
     if (!m) { cap.textContent = CAP; cap.className = 'quiet'; return dimChart(); }
     const L = cur.letters.find(x => x.acc === m.dataset.acc), t = threadOf(L.acc);
     cap.className = '';
-    cap.textContent = `${fmtDate(L.date)} · ${L.form === 'UPLOAD' ? 'The SEC' : 'The company'}${t && t.label ? ` · ${t.label}` : ''}`;
+    cap.textContent = `${L.form === 'UPLOAD' ? 'The SEC' : 'The company'} on ${fmtDate(L.date)}${t && t.label ? `, about ${t.label}` : ''}`;
     dimChart(new Set((t ? t.letters : [L]).map(x => x.acc)));
   };
   cols.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') light(near(e)); });
@@ -462,7 +462,7 @@ function companyHead(data) {
 function letterHtml(L, cik, prev) {
   const sec = L.form === 'UPLOAD', url = esc(secUrl(L, cik));
   const when = `<div class="when mono">${fmtDate(L.date)}${prev ? `<span class="gap quiet">${after(days(prev.date, L.date))}</span>` : ''}</div>`;
-  const who = `<div class="who"><b>${sec ? 'The SEC' : esc(pretty(L.who))}</b>${L.whoDetail ? ` <span>· ${esc(L.whoDetail)}</span>` : ''}${L.closing ? ' <span>· closing letter</span>' : ''}</div>`;
+  const who = `<div class="who"><b>${sec ? 'The SEC' : esc(pretty(L.who))}</b>${L.whoDetail ? `<span>, ${esc(L.whoDetail)}</span>` : ''}${L.closing ? '<span>, closing letter</span>' : ''}</div>`;
   // SEC didn't answer for this letter after both tries: put the way to read it where the preview would be.
   const text = L.failed ? `<p class="excerpt missing">SEC didn’t answer when this page asked for the letter, so there’s no preview.</p>`
     : L.scanned ? `<p class="excerpt missing">This letter is a scanned image, so there’s no text to show.</p>`
@@ -636,7 +636,7 @@ function readerNav() {
   if (!L) return;
   const co = pretty(cur.data.name), title = L.form === 'UPLOAD' ? `The SEC to ${co}` : `${co} to the SEC`;
   $('r-title').textContent = L.form === 'UPLOAD' ? 'From the SEC' : `From ${co}`;
-  $('r-sub').innerHTML = `${fmtDate(L.date)}${i > 0 ? `<span class="wide">, ${after(days(list[i - 1].date, L.date))}</span>` : ''}${i >= 0 ? ` · ${i + 1} of ${list.length}` : ''}`;
+  $('r-sub').innerHTML = `${fmtDate(L.date)}${i > 0 ? `<span class="wide">, ${after(days(list[i - 1].date, L.date))}</span>` : ''}${i >= 0 ? ` <span class="nth">${i + 1} of ${list.length}</span>` : ''}`;
   document.title = `${title}, ${fmtDate(L.date)}`;
   const foot = $('r-foot');
   if (foot) foot.innerHTML = `${i >= 0 && i < list.length - 1 ? `<button class="btn" type="button" data-step>${list[i + 1].form === 'UPLOAD' ? 'What the SEC said next' : 'What the company said'}${icon('next')}</button>` : '<span></span>'}<a class="btn second" href="${esc(secUrl(L, cur.data.cik))}" target="_blank" rel="noopener">Original on sec.gov</a>`;

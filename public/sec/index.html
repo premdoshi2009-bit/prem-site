@@ -162,7 +162,7 @@ button{border:0;background:none;padding:0;cursor:pointer;text-align:left}
 .mark.in{background:var(--fg);box-shadow:none}
 .up .mark.in{background:var(--sec)}
 .cols.dim .mark:not(.lit){opacity:.18}
-.yr-l{display:grid;place-items:center;font-family:var(--mono);font-size:12px;line-height:16px;color:var(--text3);border-block:1px solid var(--line);white-space:nowrap;overflow:visible}
+.yr-l{display:grid;place-items:center;font-family:var(--mono);font-size:12px;line-height:16px;color:var(--text3);border-block:1px solid var(--line);white-space:nowrap;overflow:visible;justify-content:center}
 
 .topics{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;height:52px;align-items:center;margin:0 -16px;padding:0 16px}
 .topics::-webkit-scrollbar{display:none}
@@ -252,6 +252,7 @@ button{border:0;background:none;padding:0;cursor:pointer;text-align:left}
 .rbar{display:flex;align-items:center;gap:8px;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));padding-top:max(12px,env(safe-area-inset-top,0px));border-bottom:1px solid var(--line)}
 .rtitle{flex:1;min-width:0;display:flex;flex-direction:column}
 .rtitle b,.rtitle span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtitle .nth{margin-left:8px}
 .rtitle b{font-weight:500;font-size:17px;line-height:24px}
 .icon{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;flex:none;transition:background-color .15s var(--ease)}
 .icon:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
@@ -320,12 +321,15 @@ footer p{max-width:84ch}
   .progress{min-height:100px}
   .summary{font-size:17px;line-height:24px}
   .tries{gap:0 16px}
-  .tries button{padding:8px 0}
+  .tries button,.tries a{padding:12px 0}
   .acts{gap:0 20px}
-  .acts button,.acts a{padding:8px 0}
+  .acts button{padding:10px 0}
+  .acts a{padding:12px 0}
   .chart .keys{display:none}
   .cols.many .col:not(:nth-child(3n+1)) .yr-l span{display:none}
   .cols.some .col:nth-child(even) .yr-l span{display:none}
+  .cols.many .col:first-child .yr-l{justify-content:start}
+  .cols.many .col:last-child .yr-l{justify-content:end}
   .thread > summary{padding:16px 0;column-gap:12px}
   .ttl{font-size:20px;line-height:26px}
   .letter,.sk-letter{grid-template-columns:minmax(0,1fr);gap:0}
@@ -339,6 +343,16 @@ footer p{max-width:84ch}
   .rscroll .sheet{font-size:18px;line-height:27px}
   .rfoot,.legend{padding:0 8px}
   .rtitle .wide{display:none}
+}
+/* small links and buttons get a finger-sized tap area without looking any bigger */
+@media (max-width:640px),(pointer:coarse){
+  .bar .name{padding:8px 0;margin:-8px 0}
+  .bar .link,footer .link,.facts .link{display:inline-block;padding:12px 0;margin:-12px 0}
+  .ans-bar .link{padding:9px 0;margin:-9px 0}
+  .topics button,.icon{position:relative}
+  .topics button::after,.icon::after{content:"";position:absolute;inset:-4px 0}
+  .icon::after{inset:-2px}
+  .ans summary{padding-block:10px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>

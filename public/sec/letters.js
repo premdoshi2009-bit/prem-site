@@ -55,7 +55,7 @@ function reLabel(re) {
   if (i > 0) s = s.slice(i);
   s = s.replace(/\bFile\s+Nos?\b.*$/i, '').replace(/\b(Responses?|Letters?|Correspondence|Supplemental responses?)\s+(dated|submitted)\b.*$/i, '')
        .replace(/\bCIK\b.*$/i, '')
-       .replace(/(?<!\b(?:to|on|of|and|in|under|or|with))\s+(?=Forms?\s+(?:[0-9]{1,2}-[A-Z]{1,3}|[A-Z]{1,2}-[0-9]{1,2}|20-F|40-F)\b)/gi, ' · ')
+       .replace(/(?<!\b(?:to|on|of|and|in|under|or|with))[,;]?\s+(?=Forms?\s+(?:[0-9]{1,2}-[A-Z]{1,3}|[A-Z]{1,2}-[0-9]{1,2}|20-F|40-F)\b)/gi, ', ')
        .replace(/\s+/g, ' ').replace(/[\s,;:.–-]+$/, '').trim();
   if (!s || s.length < 6) return '';
   if (s.length > 170) s = s.slice(0, 170).replace(/\s+\S*$/, '') + '…';
