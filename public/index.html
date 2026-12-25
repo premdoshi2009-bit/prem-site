@@ -142,7 +142,8 @@ body.in-room{--dim:.8; --soft:.8}
 .item h3{margin:0;font-weight:500;font-size:20px;line-height:28px}
 .item p{grid-column:1/-1;margin:0;font-size:16px}
 a.item{text-decoration:none}
-@media (hover:hover){a.item:hover h3{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}}
+a.item h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+@media (hover:hover){a.item:hover h3{text-decoration-thickness:2px}}
 .status{display:inline-flex;align-items:center;gap:8px;align-self:center}
 .status i{width:8px;height:8px;border-radius:50%;background:currentColor}
 
@@ -174,6 +175,13 @@ a.item{text-decoration:none}
   .bar .mini{order:1;width:100%;justify-content:space-between;margin-top:8px}
   .bar .mini a{padding-bottom:8px}
 }
+/* footer: the contact line reads like the opening sentence. Links are at least 44px tall so they are easy to tap. */
+.foot{display:flex;justify-content:space-between;align-items:center;gap:16px 40px;flex-wrap:wrap;border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);padding-top:clamp(24px,4vh,40px)}
+.foot p{margin:0;font-size:clamp(24px,2.8vw,36px);line-height:1.3;letter-spacing:-.02em}
+.foot p a{display:inline-block;padding-block:9px;font-weight:600;text-decoration:underline;text-decoration-thickness:.06em;text-underline-offset:.16em}
+.foot nav{display:flex;gap:8px 32px;flex-wrap:wrap}
+@media (max-width:480px){.foot p{font-size:clamp(18px,6.4vw,24px)}}
+.foot nav a{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap;text-underline-offset:4px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .card.later{opacity:1;transform:none}}
 </style>
 </head>
@@ -201,8 +209,9 @@ a.item{text-decoration:none}
 
   <article id="room" hidden></article>
 
-  <footer class="mono muted">
-    <a href="mailto:premdoshi2009@gmail.com">premdoshi2009@gmail.com</a> · <a href="https://www.linkedin.com/in/prem-doshi-59794a204/">LinkedIn</a> · <a href="https://x.com/pdoshi16">X @pdoshi16</a>
+  <footer class="foot">
+    <p>Write to me at <a href="mailto:premdoshi2009@gmail.com">premdoshi2009@gmail.com</a></p>
+    <nav class="mono" aria-label="Elsewhere"><a href="https://www.linkedin.com/in/prem-doshi/">LinkedIn</a><a href="https://x.com/pdoshi16">X @pdoshi16</a></nav>
   </footer>
 </div>
 
@@ -219,29 +228,29 @@ const PROJECTS = [
 ];
 const ROOMS = [
  { id:"deals", label:"Deals", bg:"#BC8F83", fg:"#1E1310", line:`I spent a summer on <u>the legal side of deals</u>`,
-   kicker:"Crush & Varma Law Group · Summer 2026", title:"The legal side of deals",
+   kicker:"Crush & Varma Law Group, summer 2026", title:"The legal side of deals",
    stat:"~10", statNote:"closings run on a template I built",
    teaser:"A summer at a boutique M&A law firm in Goshen, NY, working on loan documents, closings, and case research.",
    body:`<p>A deal isn't done when the price is agreed. Someone has to make sure every document says what everyone agreed to. That was a lot of my summer, working for one of the firm's partners.</p>
 <p>I checked loan documents against the <span class="term" data-k="commitment letter" data-n="The lender's offer letter that sets the loan's terms. Every closing document has to match it, so any mismatch is a problem.">commitment letter</span> line by line, compared drafts with <span class="term" data-k="blackline" data-n="A side-by-side comparison of two versions of a document that shows every change, so nothing slips in unnoticed.">blacklines</span>, and wrote up board and shareholder minutes for a company sale. I also built an Excel template that produces <span class="term" data-k="closing statement" data-n="The sheet that shows every dollar moving at closing: price, prorated rent and taxes, fees, and who pays what.">closing statements</span>, and it's been used at about 10 closings.</p>
 <p>I also researched whether <span class="term" data-k="Broker Protocol" data-n="An industry agreement that lets financial advisors who switch firms take limited client information with them without being sued.">Broker Protocol</span> protection for a client list still applies when an advisor is fired instead of quitting, going through cases like UBS v. Fiore and Morgan Stanley v. Shefer on vLex and reporting back case by case.</p>`},
  { id:"town", label:"Town", bg:"#8FB19A", fg:"#0F1912", line:`I helped my town track down <u>unclaimed deposits</u>`,
-   kicker:"Township of Mahwah · Finance office · Summer 2025", title:"Unclaimed deposits",
+   kicker:"Township of Mahwah finance office, summer 2025", title:"Unclaimed deposits",
    stat:"~$1.4M", statNote:"in escrow I worked on",
    teaser:"My town was holding deposits that people never came back for. The CFO gave me the job of finding them.",
    body:`<p>Towns hold money in <span class="term" data-k="escrow" data-n="Money held by a third party until certain conditions are met. Here, deposits the town held for permits and projects.">escrow</span> for permits and projects. When the work is done, that money is supposed to go back. Some of it never got claimed.</p>
 <p>The Township CFO handed me the project of matching old deposits to the people owed them. Finding each record by where it should have been filed was slow, so I suggested searching the database by name instead. It sped things up.</p>
 <p>I drafted the claim letter template that went out to residents, and spent the rest of the summer on escrow accounts, vendor payments, and <span class="term" data-k="budget reports" data-n="Reports comparing what each department was allotted with what it actually spent.">budget reports</span>.</p>`},
  { id:"projects", label:"Projects", bg:"#8EABC7", fg:"#0F171F", line:`I build <u>small tools and agents</u>`,
-   kicker:"Side builds · 2026", title:"Things I've built",
+   kicker:"Side builds, 2026", title:"Things I've built",
    stat:String(PROJECTS.length+1), statNote:"tools and agents so far",
    teaser:"An agent that runs parts of my day, and tools anyone can open and use.",
    body:`<div class="items">
  <div class="item"><h3>Daily task agent</h3><span class="status mono"><i></i>Running</span><p>An <span class="term" data-k="agent" data-n="A program that uses an AI model to take actions on its own, like checking a site and updating a list, instead of only answering questions.">agent</span> that checks my school portal and email, adds what's due to <span class="term" data-k="Todoist" data-n="The to-do app I use. The agent adds each task with a date and moves unfinished ones forward, never past the due date.">Todoist</span>, reschedules what I didn't finish, and asks me when it isn't sure, like when I'll study for a test. Two friends set up their own copies after I shared it.</p></div>
-${PROJECTS.map(x=>` <a class="item" href="${x.href}"><h3>${x.name}</h3><span class="status mono">Open →</span><p>${x.line}</p></a>`).join('\n')}
+${PROJECTS.map(x=>` <a class="item" href="${x.href}"><h3>${x.name}</h3><p>${x.line}</p></a>`).join('\n')}
 </div>`},
  { id:"class", label:"Class", bg:"#D3BB8A", fg:"#1A150B", line:`I'm <u>president of my class</u>`,
-   kicker:"Class President · three terms", title:"Running my class",
+   kicker:"Class president, three terms", title:"Running my class",
    stat:"$15K+", statNote:"raised with local and corporate partners",
    teaser:"Elected class president three times by a class of 220+. Mostly events, and the money to pay for them.",
    body:`<p>My class has 220+ people, and they've elected me president three times, starting sophomore year.</p>
@@ -264,9 +273,9 @@ function paint(r){
 document.querySelectorAll('.door').forEach(d=>d.style.setProperty('--c', byId[d.dataset.room].bg));
 /* binder tabs (computer) and room cards (phone) */
 $('tabs').innerHTML = ROOMS.map(r=>`<a class="tab" href="#${r.id}" data-room="${r.id}" style="--c:${r.bg}"><span class="mono muted">${r.label}</span><span class="fig">${r.stat}</span><span class="note">${r.statNote}</span></a>`).join('');
-$('stack').innerHTML = ROOMS.map(r=>`<a class="card" href="#${r.id}" style="--c:${r.bg}"><span class="mono muted">${r.kicker}</span><span class="line">${r.line}</span><span class="fig">${r.stat}<small>${r.statNote}</small></span><span class="mono">Open →</span></a>`).join('');
+$('stack').innerHTML = ROOMS.map(r=>`<a class="card" href="#${r.id}" style="--c:${r.bg}"><span class="mono muted">${r.kicker}</span><span class="line">${r.line}</span><span class="fig">${r.stat}<small>${r.statNote}</small></span></a>`).join('');
 
-$('plist').innerHTML = PROJECTS.map(x=>`<a class="proj${x.art?' big':''}" href="${x.href}">${x.art||''}<span class="pname">${x.name}</span><span class="pline">${x.line}</span><span class="mono">Open →</span></a>`).join('');
+$('plist').innerHTML = PROJECTS.map(x=>`<a class="proj${x.art?' big':''}" href="${x.href}">${x.art||''}<span class="pname">${x.name}</span><span class="pline">${x.line}</span></a>`).join('');
 
 $('mini').innerHTML = ROOMS.map(r=>`<a href="#${r.id}" style="--c:${r.bg}">${r.label}</a>`).join('');
 
@@ -304,7 +313,7 @@ if(canHover){
 }
 
 /* rooms */
-function noteDefault(){ return `<span class="mono muted">Notes</span><p class="muted">${canHover?'Hover':'Tap'} an underlined word to see what it means</p>`; }
+function noteDefault(){ return `<span class="mono muted">Notes</span><p class="muted">${canHover?'Hover':'Tap'} a word with dots under it to see what it means</p>`; }
 function renderRoom(r){
   const el=$('room');
   el.innerHTML = `
@@ -366,7 +375,7 @@ addEventListener('hashchange',()=>{
 addEventListener('keydown',e=>{ if(e.key==='Escape' && byId[location.hash.slice(1)]){ toTop=true; location.hash='home'; } });
 route();
 
-function tick(){ try{ $('clock').textContent='Mahwah, NJ · '+new Date().toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}); }catch(e){} }
+function tick(){ try{ $('clock').textContent=new Date().toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})+' in Mahwah, NJ'; }catch(e){} }
 tick(); setInterval(tick,30000);
 </script>
 </body>
